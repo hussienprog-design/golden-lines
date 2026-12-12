@@ -15,7 +15,7 @@ export const SHOWROOM = {phone:'966582620880', address:'حي الحمراء، ش
 const phoneOf = s => s.phone || SHOWROOM.phone;
 const addressOf = s => /حي|شارع/.test(s.address || '') ? s.address : SHOWROOM.address;
 
-const PAGE_PATHS = {home:'/', dresses:'/dresses.html', sale:'/sale.html', rental:'/rental.html', custom:'/custom.html', collections:'/collections.html', designers:'/designers.html', about:'/about.html', booking:'/booking.html', contact:'/contact.html', detail:'/dresses.html'};
+const PAGE_PATHS = {listing:'/dresses.html', home:'/', dresses:'/dresses.html', sale:'/sale.html', rental:'/rental.html', custom:'/custom.html', collections:'/collections.html', designers:'/designers.html', about:'/about.html', booking:'/booking.html', contact:'/contact.html', detail:'/dresses.html'};
 
 // خدمات الفستان: بيع، تأجير، تفصيل. يُقبل الحقل القديم offer للتوافق مع البيانات السابقة.
 export const SERVICES = {
@@ -71,6 +71,10 @@ export function pageMeta(page, data, url, origin = DEFAULT_ORIGIN) {
     contact: {title: `تواصل معنا — ${name} في ${place}`, description: `عنوان ${name}: ${addressOf(s)}. ساعات العمل: ${s.hours}. تواصلي معنا عبر واتساب لأي استفسار.`, image: '/images/showroom.jpg'},
   };
   let meta = metas[page], path = PAGE_PATHS[page];
+  if (page === 'listing') {
+    const l = listingOf(data, url);
+    if (l) { meta = {title: `${l.title} في ${place} — ${name}`, description: `${l.intro} ${l.dresses.slice(0, 4).map(d => 'فستان ' + d.name).join('، ')}.`, image: l.dresses[0]?.image || l.image}; path = l.path; }
+  }
   if (page === 'detail') {
     const dress = currentDress(data, url);
     if (dress) {
@@ -143,12 +147,19 @@ export function prerender(page, data, url) {
     case 'about': body = `<h1>عن ${esc(s.name)}</h1><p>${esc(s.name)} دار أزياء زفاف في جدة تقدّم تصاميم راقية وتفصيلاً حسب المقاس وتجربة خاصة لكل عروس.</p>${contact}`; break;
     case 'booking': body = `<h1>احجزي موعدك عبر واتساب</h1><p>الخدمات: ${esc((s.services || []).join('، '))}.</p>${contact}`; break;
     case 'contact': body = `<h1>تواصل معنا</h1>${contact}`; break;
+    case 'listing': {
+      const l = listingOf(data, url);
+      if (!l) return '';
+      const others = listings(data).filter(x => x.path !== l.path);
+      body = `<h1>${esc(l.title)} في جدة</h1><p>${esc(l.intro)}</p>${list(l.dresses.map(d => `${link(dressPath(d, data.dresses), 'فستان ' + d.name)} — ${esc(d.desc)}`))}${others.length ? `<h2>تصفّحي أيضًا</h2>${list(others.map(x => link(x.path, x.title)))}` : ''}${contact}`;
+      break;
+    }
     case 'detail': {
       const d = currentDress(data, url);
       if (!d) return '';
       const designer = data.designers.find(x => String(x.id) === String(d.designer));
       const group = data.collections.find(x => x.id === d.group);
-      body = `<h1>فستان ${esc(d.name)}</h1><p>${esc(d.desc)}</p><ul><li>رمز التصميم: ${esc(d.code)}</li>${group ? `<li>المجموعة: ${esc(group.name)}</li>` : ''}${designer ? `<li>المصمم: ${esc(designer.name)}</li>` : ''}${d.sizes?.length ? `<li>المقاسات: ${esc(d.sizes.join('، '))}</li>` : ''}${servicePhrase(d) ? `<li>متاح ${servicePhrase(d)}</li>` : ''}${priceText(d).map(t => `<li>${esc(t)}</li>`).join('')}</ul><img src="${esc(d.image)}" alt="فستان ${esc(d.name)} من ${esc(s.name)}" width="600" height="800">`;
+      body = `<h1>فستان ${esc(d.name)}</h1><p>${esc(d.desc)}</p><ul><li>رمز التصميم: ${esc(d.code)}</li>${group ? `<li>المجموعة: ${link('/collections/' + encodeURIComponent(group.id), group.name)}</li>` : ''}${designer ? `<li>المصمم: ${esc(designer.name)}</li>` : ''}${d.sizes?.length ? `<li>المقاسات: ${esc(d.sizes.join('، '))}</li>` : ''}${servicePhrase(d) ? `<li>متاح ${servicePhrase(d)}</li>` : ''}${priceText(d).map(t => `<li>${esc(t)}</li>`).join('')}</ul><img src="${esc(d.image)}" alt="فستان ${esc(d.name)} من ${esc(s.name)}" width="600" height="800">`;
       break;
     }
     default: return '';
@@ -156,10 +167,35 @@ export function prerender(page, data, url) {
   return `<main id="main" class="container section">${body}${nav}</main>`;
 }
 
+// صفحات الأقسام: لكل قصّة ولكل مجموعة صفحة تستهدف بحثًا خاصًا بها. تُنشأ فقط إذا كان فيها فستان واحد على الأقل.
+export const STYLES = {
+  'ball-gown': {title: 'فساتين زفاف منفوشة', intro: 'قصّة الأميرة الواسعة بتنورة منفوشة وحضور ملكي، الأقرب لحلم ليلة العمر.', match: d => d.cut === 'ball'},
+  'mermaid': {title: 'فساتين زفاف حورية (ميرميد)', intro: 'قصّة تحتضن القوام حتى الركبة ثم تنساب بذيل واسع، لإطلالة أنثوية لافتة.', match: d => d.cut === 'mermaid'},
+  'a-line': {title: 'فساتين زفاف A-line', intro: 'قصّة تتّسع تدريجيًا من الخصر على شكل حرف A، مريحة وتناسب أغلب القوامات.', match: d => d.cut === 'aline'},
+  'straight': {title: 'فساتين زفاف مستقيمة', intro: 'قصّة انسيابية بخطوط هادئة، لعروس تحب البساطة الراقية.', match: d => d.cut === 'straight'},
+  'long-sleeves': {title: 'فساتين زفاف بأكمام طويلة', intro: 'أكمام طويلة من الدانتيل والتطريز، لإطلالة محتشمة تجمع الفخامة والوقار.', match: d => d.sleeve === 'long'},
+  'off-shoulder': {title: 'فساتين زفاف بكتف مكشوف', intro: 'أكتاف مكشوفة تُبرز العنق والكتفين بإطلالة رومانسية ناعمة.', match: d => d.sleeve === 'off'}
+};
+export function listingOf(data, url) {
+  const m = url.pathname.match(/^\/(styles|collections)\/([^/]+)$/);
+  if (!m) return null;
+  let key; try { key = decodeURIComponent(m[2]); } catch { return null; }
+  if (m[1] === 'styles') {
+    const st = Object.hasOwn(STYLES, key) ? STYLES[key] : null;
+    if (!st) return null;
+    return {kind: 'styles', key, path: `/styles/${key}`, title: st.title, intro: st.intro, image: '/images/hero-bride.jpg', dresses: data.dresses.filter(st.match)};
+  }
+  const c = data.collections.find(x => x.id === key);
+  if (!c) return null;
+  return {kind: 'collections', key, path: `/collections/${encodeURIComponent(key)}`, title: `${c.name}: فساتين زفاف`, intro: `${c.description}. تصفّحي فساتين ${c.name} في معرض ${data.settings.name} بجدة.`, image: c.image, dresses: data.dresses.filter(d => d.group === c.id)};
+}
+export const listings = data => [...Object.keys(STYLES).map(k => `/styles/${k}`), ...data.collections.map(c => `/collections/${encodeURIComponent(c.id)}`)].map(p => listingOf(data, new URL('https://x' + p))).filter(l => l && l.dresses.length);
+
 // صورة الواجهة الأولى في كل صفحة، نطلب تحميلها مبكرًا قبل أن يعمل الجافاسكربت.
 const HERO = {home:'hero-bride', dresses:'hero-bride', sale:'showroom', rental:'showroom', custom:'embroidery', collections:'collection-1', designers:'embroidery', about:'hero-bride', booking:'showroom', contact:'entrance'};
 export function heroImage(page, data, url) {
   if (page === 'detail') { const d = currentDress(data, url); return d ? (d.frames?.[0]?.src || d.image) : ''; }
+  if (page === 'listing') return listingOf(data, url)?.image || '';
   const name = HERO[page];
   return name ? (data.imageOverrides?.['/images/' + name + '.jpg'] || '/images/' + name + '.jpg') : '';
 }
@@ -190,7 +226,7 @@ export function robotsTxt(origin = DEFAULT_ORIGIN) {
 }
 
 export function sitemapXml(data, origin = DEFAULT_ORIGIN) {
-  const paths = ['/', '/dresses.html', '/sale.html', '/rental.html', '/custom.html', '/collections.html', '/designers.html', '/about.html', '/booking.html', '/contact.html', ...data.dresses.map(d => dressPath(d, data.dresses))];
+  const paths = ['/', '/dresses.html', '/sale.html', '/rental.html', '/custom.html', '/collections.html', '/designers.html', '/about.html', '/booking.html', '/contact.html', ...listings(data).map(l => l.path), ...data.dresses.map(d => dressPath(d, data.dresses))];
   const urls = [...new Set(paths)].map(p => `<url><loc>${esc(origin + p)}</loc></url>`).join('');
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls}</urlset>\n`;
 }

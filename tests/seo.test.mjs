@@ -166,3 +166,35 @@ test('worker serves /dresses/<slug>, redirects old dress links permanently, and 
   assert.equal(r.status, 302, 'malformed escapes are handled, not crashed');
   assert.equal((await get('/dresses')).status, 200, 'catalogue page still works');
 });
+
+test('style and collection pages: own title and canonical, only matching dresses, listed in sitemap only when not empty', async () => {
+  const {STYLES, listings} = await import('../server/seo.mjs');
+  const data = structuredClone(seed);
+  data.dresses.forEach((d, i) => { d.cut = i < 3 ? 'mermaid' : 'ball'; });
+  const page = path => renderPage(fs.readFileSync('public/listing.html', 'utf8'), data, new URL(origin + path), origin);
+  const mermaid = page('/styles/mermaid');
+  assert.match(mermaid, /<title>فساتين زفاف حورية \(ميرميد\) في جدة/);
+  assert.equal(pick(mermaid, /<link rel="canonical" href="([^"]+)">/), origin + '/styles/mermaid');
+  const linked = [...mermaid.match(/<h1>[\s\S]*?<h2>/)[0].matchAll(/href="\/dresses\/([a-z0-9-]+)"/g)].map(m => m[1]);
+  assert.deepEqual(linked.sort(), data.dresses.slice(0, 3).map(d => d.id).sort());
+  const royal = page('/collections/royal');
+  assert.equal(pick(royal, /<link rel="canonical" href="([^"]+)">/), origin + '/collections/royal');
+  const xml = sitemapXml(data, origin);
+  assert.ok(xml.includes('/styles/mermaid') && xml.includes('/styles/ball-gown'));
+  assert.ok(!xml.includes('/styles/a-line'), 'empty style pages are not published');
+  assert.equal(listings(data).every(l => l.dresses.length > 0), true);
+  const client = fs.readFileSync('public/main.js', 'utf8');
+  for (const [k, s] of Object.entries(STYLES)) assert.ok(client.includes(`'${k}':{title:'${s.title}',intro:'${s.intro}'`), 'browser and server agree on ' + k);
+});
+
+test('worker routes category pages and sends empty or unknown ones to the catalogue', async () => {
+  const assets = {fetch: request => { const file = 'public' + new URL(request.url).pathname; return fs.existsSync(file) ? new Response(fs.readFileSync(file), {headers: {'Content-Type': 'text/html'}}) : new Response('missing', {status: 404}); }};
+  const env = {ASSETS: assets, SITE_URL: origin};
+  const get = path => worker.fetch(new Request('https://shop.test' + path), env);
+  const ball = await get('/styles/ball-gown');
+  assert.equal(ball.status, 200);
+  assert.ok((await ball.text()).includes(`<link rel="canonical" href="${origin}/styles/ball-gown">`));
+  assert.equal((await get('/collections/royal')).status, 200);
+  for (const p of ['/styles/nope', '/collections/nope', '/styles/__proto__', '/styles/%E0%A4%A']) { const r = await get(p); assert.equal(r.status, 302, p); assert.equal(r.headers.get('location'), 'https://shop.test/dresses.html'); }
+  assert.equal((await get('/collections')).status, 200, 'collections overview still works');
+});
