@@ -141,6 +141,14 @@ export function prerender(page, data, url) {
   return `<main id="main" class="container section">${body}${nav}</main>`;
 }
 
+// صورة الواجهة الأولى في كل صفحة، نطلب تحميلها مبكرًا قبل أن يعمل الجافاسكربت.
+const HERO = {home:'hero-bride', dresses:'hero-bride', sale:'showroom', rental:'showroom', custom:'embroidery', collections:'collection-1', designers:'embroidery', about:'hero-bride', booking:'showroom', contact:'entrance'};
+export function heroImage(page, data, url) {
+  if (page === 'detail') { const d = currentDress(data, url); return d ? (d.frames?.[0]?.src || d.image) : ''; }
+  const name = HERO[page];
+  return name ? (data.imageOverrides?.['/images/' + name + '.jpg'] || '/images/' + name + '.jpg') : '';
+}
+
 const pageOf = html => (html.match(/<body[^>]*\bdata-page="([a-z]+)"/) || [])[1] || null;
 
 // يحوّل ملف HTML العام إلى نسخة جاهزة لمحركات البحث. يُرجع الملف كما هو إن لم يكن صفحة معروفة.
@@ -149,13 +157,17 @@ export function renderPage(html, data, url, origin = DEFAULT_ORIGIN) {
   const meta = page && pageMeta(page, data, url, origin);
   if (!meta) return html;
   const s = data.settings;
+  const hero = heroImage(page, data, url);
+  // بيانات الكتالوج داخل الصفحة نفسها، فلا تنتظر الواجهة طلبًا إضافيًا قبل عرض الفساتين.
+  const catalog = `<script id="catalog-data" type="application/json">${JSON.stringify(data).replace(/</g, '\\u003c')}</script>`;
   const noscript = `فعّلي JavaScript لعرض الكتالوج كاملاً. العنوان: ${esc(addressOf(s))}. واتساب: +${esc(phoneOf(s))}.${s.email ? ' البريد: ' + esc(s.email) + '.' : ''}`;
   return html
-    .replace(/<title>[^<]*<\/title>/, `<title>${esc(meta.title)}</title>`)
-    .replace(/<meta name="description" content="[^"]*">/, `<meta name="description" content="${esc(meta.description)}">`)
-    .replace('</head>', headTags(meta, data, origin) + '</head>')
-    .replace('<div id="app"></div>', `<div id="app">${prerender(page, data, url)}</div>`)
-    .replace(/<noscript>[\s\S]*?<\/noscript>/, `<noscript>${noscript}</noscript>`);
+    .replace(/<title>[^<]*<\/title>/, () => `<title>${esc(meta.title)}</title>`)
+    .replace(/<meta name="description" content="[^"]*">/, () => `<meta name="description" content="${esc(meta.description)}">`)
+    .replace('</head>', () => (hero ? `<link rel="preload" as="image" href="${esc(hero)}" fetchpriority="high">` : '') + headTags(meta, data, origin) + '</head>')
+    .replace('<div id="app"></div>', () => `<div id="app">${prerender(page, data, url)}</div>`)
+    .replace(/<noscript>[\s\S]*?<\/noscript>/, () => `<noscript>${noscript}</noscript>`)
+    .replace('</body>', () => catalog + '</body>');
 }
 
 export function robotsTxt(origin = DEFAULT_ORIGIN) {

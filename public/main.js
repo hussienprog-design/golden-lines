@@ -1,6 +1,7 @@
 (async()=>{
-const response=await fetch('/api/catalog',{cache:'no-store'});if(!response.ok)throw new Error('تعذر تحميل بيانات المعرض. أعيدي المحاولة.');
-const RAW_CMS=(await response.json()).data;
+// الخادم يضع بيانات الكتالوج داخل الصفحة؛ نطلبها من الخادم فقط إن لم تكن موجودة.
+const embedded=document.getElementById('catalog-data');
+const RAW_CMS=embedded?JSON.parse(embedded.textContent):await (async()=>{const response=await fetch('/api/catalog',{cache:'no-store'});if(!response.ok)throw new Error('تعذر تحميل بيانات المعرض. أعيدي المحاولة.');return (await response.json()).data})();
 const encode=v=>typeof v==='string'?v.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])):Array.isArray(v)?v.map(encode):v&&typeof v==='object'?Object.fromEntries(Object.entries(v).map(([k,x])=>[k,encode(x)])):v;
 const CMS=encode(RAW_CMS);
 window.goldenLogo=RAW_CMS.settings.logo;

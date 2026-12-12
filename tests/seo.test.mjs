@@ -121,3 +121,16 @@ test('sale, rental and custom pages each target their own search and list only m
     assert.ok(sitemapXml(seed, origin).includes(`${origin}/${name}.html`));
   }
 });
+
+test('pages preload their first photo and carry the catalogue inline, safely escaped', () => {
+  const home = render('index');
+  assert.match(home, /<link rel="preload" as="image" href="\/images\/hero-bride\.jpg" fetchpriority="high">/);
+  const json = pick(home, /<script id="catalog-data" type="application\/json">([\s\S]*?)<\/script>/);
+  assert.equal(JSON.parse(json).dresses.length, seed.dresses.length);
+  const tricky = structuredClone(seed); tricky.dresses[0].desc = "</script><script>alert(1)</script> $' $&";
+  const html = renderPage(fs.readFileSync('public/index.html', 'utf8'), tricky, new URL(origin + '/'), origin);
+  assert.ok(!html.includes('</script><script>alert(1)'));
+  assert.equal(JSON.parse(pick(html, /<script id="catalog-data" type="application\/json">([\s\S]*?)<\/script>/)).dresses[0].desc, tricky.dresses[0].desc);
+  assert.match(render('custom'), /rel="preload" as="image" href="\/images\/embroidery\.jpg"/);
+  assert.match(render('dress-lian', '?dress=reem'), new RegExp(`rel="preload" as="image" href="${seed.dresses.find(d => d.id === 'reem').image}"`));
+});
