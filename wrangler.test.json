@@ -12,7 +12,8 @@
     "html_handling": "none"
   },
   "vars": {
-    "SITE_URL": "https://goldenlines.store"
+    "SITE_URL": "https://goldenlines.store",
+    "MEDIA_ORIGIN": "https://goldenlines.store"
   },
   "d1_databases": [
     {

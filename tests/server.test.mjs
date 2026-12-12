@@ -142,3 +142,5 @@ test('dress services accept sale, rent and custom combinations, legacy offer, an
 });
 
 test('public catalogue always carries the showroom WhatsApp number so contact buttons render',async()=>{const {env}=setup();const pub=await call(env,'/api/catalog','GET',null,null);assert.match(pub.body.data.settings.phone,/^9665[0-9]{8,9}$/)});
+
+test('a copy without its own media bucket can borrow photos from MEDIA_ORIGIN; with a bucket it never redirects',async()=>{const id='5d5d9373-1032-4a5f-a7c4-92956c19fc98';const r=await worker.fetch(new Request(`https://test.workers.dev/media/${id}?thumb`),{MEDIA_ORIGIN:'https://goldenlines.store'});assert.equal(r.status,302);assert.equal(r.headers.get('location'),`https://goldenlines.store/media/${id}?thumb`);const none=await worker.fetch(new Request(`https://test.workers.dev/media/${id}`),{MEDIA_ORIGIN:'javascript:alert(1)'});assert.notEqual(none.status,302)});
