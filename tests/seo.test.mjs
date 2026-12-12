@@ -198,3 +198,25 @@ test('worker routes category pages and sends empty or unknown ones to the catalo
   for (const p of ['/styles/nope', '/collections/nope', '/styles/__proto__', '/styles/%E0%A4%A']) { const r = await get(p); assert.equal(r.status, 302, p); assert.equal(r.headers.get('location'), 'https://shop.test/dresses.html'); }
   assert.equal((await get('/collections')).status, 200, 'collections overview still works');
 });
+
+test('dress pages carry Product and breadcrumb data; offers only when a price is set', () => {
+  const ld = html => JSON.parse(pick(html, /<script type="application\/ld\+json">([\s\S]*?)<\/script>/));
+  const data = structuredClone(seed);
+  const reem = data.dresses.find(d => d.id === 'reem');
+  let html = renderPage(fs.readFileSync('public/dress-lian.html', 'utf8'), data, new URL(origin + '/dresses/reem'), origin);
+  let items = ld(html);
+  const product = items.find(x => x['@type'] === 'Product');
+  assert.equal(product.name, 'فستان زفاف ' + reem.name);
+  assert.equal(product.sku, reem.code);
+  assert.ok(product.image.every(u => u.startsWith('https://')));
+  assert.equal(product.offers, undefined, 'no invented prices');
+  const crumbs = items.find(x => x['@type'] === 'BreadcrumbList');
+  assert.equal(crumbs.itemListElement.at(-1).item, origin + '/dresses/reem');
+  reem.services = ['sale', 'rent']; reem.price = 12000; reem.rentPrice = 3500;
+  items = ld(renderPage(fs.readFileSync('public/dress-lian.html', 'utf8'), data, new URL(origin + '/dresses/reem'), origin));
+  const offers = items.find(x => x['@type'] === 'Product').offers;
+  assert.deepEqual(offers.map(o => [o.price, o.priceCurrency, o.businessFunction.split('#')[1]]), [['12000', 'SAR', 'Sell'], ['3500', 'SAR', 'LeaseOut']]);
+  reem.design = 'القصّة: منفوش\nاللون: أبيض';
+  html = renderPage(fs.readFileSync('public/dress-lian.html', 'utf8'), data, new URL(origin + '/dresses/reem'), origin);
+  assert.match(html, /<h2>تفاصيل التصميم<\/h2><ul><li>القصّة: منفوش<\/li><li>اللون: أبيض<\/li><\/ul>/);
+});

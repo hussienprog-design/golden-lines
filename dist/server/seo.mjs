@@ -106,9 +106,31 @@ export function structuredData(data, origin = DEFAULT_ORIGIN) {
   return [site, store];
 }
 
-function headTags(meta, data, origin) {
+// بيانات خاصة بالصفحة لقوقل: مسار التنقل، وبطاقة المنتج في صفحة الفستان.
+export function pageSchema(page, data, url, origin = DEFAULT_ORIGIN) {
+  const crumbs = items => ({'@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: items.map(([name, path], i) => ({'@type': 'ListItem', position: i + 1, name, item: origin + path}))});
+  if (page === 'listing') {
+    const l = listingOf(data, url);
+    return l ? [crumbs([['الرئيسية', '/'], ['فساتين الزفاف', '/dresses.html'], [l.title, l.path]])] : [];
+  }
+  if (page !== 'detail') return [];
+  const d = currentDress(data, url);
+  if (!d) return [];
+  const path = dressPath(d, data.dresses), s = data.settings;
+  const images = [...new Set([d.image, ...(d.gallery || []), d.detailImage].filter(Boolean))].map(src => absolute(origin, src));
+  const offer = (price, fn, label) => ({'@type': 'Offer', price: String(price), priceCurrency: 'SAR', availability: 'https://schema.org/InStock', businessFunction: fn, url: origin + path, description: label, seller: {'@id': origin + '/#store'}});
+  const offers = [];
+  if (servicesOf(d).includes('sale') && d.price) offers.push(offer(d.price, 'http://purl.org/goodrelations/v1#Sell', 'سعر البيع يبدأ من'));
+  if (servicesOf(d).includes('rent') && d.rentPrice) offers.push(offer(d.rentPrice, 'http://purl.org/goodrelations/v1#LeaseOut', 'سعر التأجير يبدأ من'));
+  const product = {'@context': 'https://schema.org', '@type': 'Product', '@id': origin + path + '#product', name: 'فستان زفاف ' + d.name, sku: d.code, image: images, description: String(d.desc || '').replace(/\s+/g, ' ').trim(), brand: {'@type': 'Brand', name: s.name}, category: 'فساتين الزفاف', url: origin + path};
+  const group = data.collections.find(x => x.id === d.group);
+  if (offers.length) product.offers = offers;
+  return [product, crumbs([['الرئيسية', '/'], ['فساتين الزفاف', '/dresses.html'], ...(group ? [[group.name, '/collections/' + encodeURIComponent(group.id)]] : []), ['فستان ' + d.name, path]])];
+}
+
+function headTags(meta, data, origin, extra = []) {
   const s = data.settings;
-  const json = JSON.stringify(structuredData(data, origin)).replace(/</g, '\\u003c');
+  const json = JSON.stringify([...structuredData(data, origin), ...extra]).replace(/</g, '\\u003c');
   return [
     `<link rel="canonical" href="${esc(meta.canonical)}">`,
     `<meta property="og:type" content="website">`,
@@ -159,7 +181,7 @@ export function prerender(page, data, url) {
       if (!d) return '';
       const designer = data.designers.find(x => String(x.id) === String(d.designer));
       const group = data.collections.find(x => x.id === d.group);
-      body = `<h1>فستان ${esc(d.name)}</h1><p>${esc(d.desc)}</p><ul><li>رمز التصميم: ${esc(d.code)}</li>${group ? `<li>المجموعة: ${link('/collections/' + encodeURIComponent(group.id), group.name)}</li>` : ''}${designer ? `<li>المصمم: ${esc(designer.name)}</li>` : ''}${d.sizes?.length ? `<li>المقاسات: ${esc(d.sizes.join('، '))}</li>` : ''}${servicePhrase(d) ? `<li>متاح ${servicePhrase(d)}</li>` : ''}${priceText(d).map(t => `<li>${esc(t)}</li>`).join('')}</ul><img src="${esc(d.image)}" alt="فستان ${esc(d.name)} من ${esc(s.name)}" width="600" height="800">`;
+      body = `<h1>فستان ${esc(d.name)}</h1><p>${esc(d.desc)}</p><ul><li>رمز التصميم: ${esc(d.code)}</li>${group ? `<li>المجموعة: ${link('/collections/' + encodeURIComponent(group.id), group.name)}</li>` : ''}${designer ? `<li>المصمم: ${esc(designer.name)}</li>` : ''}${d.sizes?.length ? `<li>المقاسات: ${esc(d.sizes.join('، '))}</li>` : ''}${servicePhrase(d) ? `<li>متاح ${servicePhrase(d)}</li>` : ''}${priceText(d).map(t => `<li>${esc(t)}</li>`).join('')}</ul><img src="${esc(d.image)}" alt="فستان ${esc(d.name)} من ${esc(s.name)}" width="600" height="800">${[['design', 'تفاصيل التصميم'], ['materials', 'المواد والخامات'], ['care', 'العناية بالفستان']].filter(([k]) => String(d[k] || '').trim()).map(([k, t]) => `<h2>${t}</h2>${list(String(d[k]).split('\n').map(x => x.trim()).filter(Boolean).map(esc))}`).join('')}`;
       break;
     }
     default: return '';
@@ -215,7 +237,7 @@ export function renderPage(html, data, url, origin = DEFAULT_ORIGIN) {
   return html
     .replace(/<title>[^<]*<\/title>/, () => `<title>${esc(meta.title)}</title>`)
     .replace(/<meta name="description" content="[^"]*">/, () => `<meta name="description" content="${esc(meta.description)}">`)
-    .replace('</head>', () => (hero ? `<link rel="preload" as="image" href="${esc(hero)}" fetchpriority="high">` : '') + headTags(meta, data, origin) + '</head>')
+    .replace('</head>', () => (hero ? `<link rel="preload" as="image" href="${esc(hero)}" fetchpriority="high">` : '') + headTags(meta, data, origin, pageSchema(page, data, url, origin)) + '</head>')
     .replace('<div id="app"></div>', () => `<div id="app">${prerender(page, data, url)}</div>`)
     .replace(/<noscript>[\s\S]*?<\/noscript>/, () => `<noscript>${noscript}</noscript>`)
     .replace('</body>', () => catalog + '</body>');
