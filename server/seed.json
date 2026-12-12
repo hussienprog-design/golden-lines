@@ -147,7 +147,10 @@
         "ivory"
       ],
       "gallery": [],
-      "offer": "both"
+      "services": [
+        "sale",
+        "rent"
+      ]
     },
     {
       "id": "reem",
@@ -177,7 +180,10 @@
         "white"
       ],
       "gallery": [],
-      "offer": "both"
+      "services": [
+        "rent",
+        "custom"
+      ]
     },
     {
       "id": "malaki",
@@ -207,7 +213,10 @@
         "champagne"
       ],
       "gallery": [],
-      "offer": "both"
+      "services": [
+        "sale",
+        "custom"
+      ]
     },
     {
       "id": "noor",
@@ -236,7 +245,10 @@
         "white"
       ],
       "gallery": [],
-      "offer": "both"
+      "services": [
+        "sale",
+        "rent"
+      ]
     },
     {
       "id": "jood",
@@ -267,7 +279,10 @@
         "ivory"
       ],
       "gallery": [],
-      "offer": "both"
+      "services": [
+        "rent",
+        "custom"
+      ]
     },
     {
       "id": "yasmin",
@@ -297,7 +312,10 @@
         "pink"
       ],
       "gallery": [],
-      "offer": "both"
+      "services": [
+        "sale",
+        "custom"
+      ]
     },
     {
       "id": "sara",
@@ -327,7 +345,10 @@
         "ivory"
       ],
       "gallery": [],
-      "offer": "both"
+      "services": [
+        "sale",
+        "rent"
+      ]
     },
     {
       "id": "dana",
@@ -357,7 +378,10 @@
         "white"
       ],
       "gallery": [],
-      "offer": "both"
+      "services": [
+        "rent",
+        "custom"
+      ]
     }
   ],
   "collections": [

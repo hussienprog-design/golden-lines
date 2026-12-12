@@ -41,8 +41,8 @@ test('pages carry readable content and real contact details before JavaScript ru
 
 test('dress pages describe the requested dress and fall back safely', () => {
   const reem = render('dress-lian', '?dress=reem');
-  assert.match(reem, /<title>فستان زفاف ريم للبيع والتأجير في جدة/);
-  assert.match(reem, /<li>متاح للبيع والتأجير<\/li>/);
+  assert.match(reem, /<title>فستان زفاف ريم للتأجير والتفصيل في جدة/);
+  assert.match(reem, /<li>متاح للتأجير والتفصيل<\/li>/);
   assert.equal(pick(reem, /<link rel="canonical" href="([^"]+)">/), origin + '/dress-lian.html?dress=reem');
   const unknown = render('dress-lian', '?dress=missing');
   assert.equal(pick(unknown, /<link rel="canonical" href="([^"]+)">/), origin + '/dress-lian.html');
@@ -109,11 +109,15 @@ test('www redirects to the main domain and workers.dev is kept out of search res
   assert.equal(main.headers.get('x-robots-tag'), null);
 });
 
-test('rental page has its own title, canonical, rentable dresses and is in the sitemap', () => {
-  const html = render('rental');
-  assert.match(html, /<title>تأجير فساتين زفاف في جدة/);
-  assert.equal(pick(html, /<link rel="canonical" href="([^"]+)">/), origin + '/rental.html');
-  assert.match(html, /<h1>تأجير فساتين الزفاف في جدة<\/h1>/);
-  assert.ok(html.includes('dress=reem'), 'lists rentable dresses with links');
-  assert.ok(sitemapXml(seed, origin).includes(origin + '/rental.html'));
+test('sale, rental and custom pages each target their own search and list only matching dresses', () => {
+  const cases = {sale: ['فساتين زفاف للبيع في جدة', 'sale'], rental: ['تأجير فساتين زفاف في جدة', 'rent'], custom: ['تفصيل فساتين زفاف في جدة', 'custom']};
+  for (const [name, [title, kind]] of Object.entries(cases)) {
+    const html = render(name);
+    assert.ok(html.includes(`<title>${title}`), name + ' title');
+    assert.equal(pick(html, /<link rel="canonical" href="([^"]+)">/), `${origin}/${name}.html`);
+    const listed = [...html.matchAll(/dress-lian\.html(?:\?dress=([a-z-]+))?"/g)].map(m => m[1] || 'lian');
+    const expected = seed.dresses.filter(d => d.services.includes(kind)).map(d => d.id);
+    assert.deepEqual([...new Set(listed)].sort(), expected.sort(), name + ' lists matching dresses');
+    assert.ok(sitemapXml(seed, origin).includes(`${origin}/${name}.html`));
+  }
 });

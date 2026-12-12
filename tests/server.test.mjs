@@ -134,3 +134,9 @@ test('media replace swaps bytes in place, keeps the URL, updates size, rejects n
  assert.equal((await rep(new TextEncoder().encode('<svg/>'))).status,400);const r=await rep(small);assert.equal(r.status,200);assert.equal((await r.json()).size,small.length);
  assert.equal(sql.prepare('SELECT size FROM media WHERE id = ?').get(item.id).size,small.length);assert.equal(files.get(item.id).body.length,small.length);
  assert.equal((await worker.fetch(new Request('https://shop.test/api/admin/media/00000000-0000-4000-8000-000000000000/replace',{method:'POST',headers:H,body:small}),env)).status,404)});
+
+test('dress services accept sale, rent and custom combinations, legacy offer, and reject bad values',()=>{
+  const ok=structuredClone(seed);ok.dresses[0].services=['sale','rent','custom'];ok.dresses[0].price=12000;ok.dresses[0].rentPrice=3500;ok.dresses[0].customPrice=null;ok.dresses[1].services=[];ok.dresses[2].offer='both';delete ok.dresses[2].services;
+  assert.equal(validateData(ok).dresses.length,8);
+  for(const mutate of [d=>d.dresses[0].services=['gift'],d=>d.dresses[0].services=['sale','sale'],d=>d.dresses[0].services='sale',d=>d.dresses[0].offer='lease',d=>d.dresses[0].price=0,d=>d.dresses[0].rentPrice=12.5,d=>d.dresses[0].customPrice='5000']){const d=structuredClone(seed);mutate(d);assert.throws(()=>validateData(d),e=>e.status===400)}
+});
