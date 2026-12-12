@@ -147,7 +147,8 @@ const seed={
       "colors": [
         "ivory"
       ],
-      "gallery": []
+      "gallery": [],
+      "offer": "both"
     },
     {
       "id": "reem",
@@ -176,7 +177,8 @@ const seed={
       "colors": [
         "white"
       ],
-      "gallery": []
+      "gallery": [],
+      "offer": "both"
     },
     {
       "id": "malaki",
@@ -205,7 +207,8 @@ const seed={
       "colors": [
         "champagne"
       ],
-      "gallery": []
+      "gallery": [],
+      "offer": "both"
     },
     {
       "id": "noor",
@@ -233,7 +236,8 @@ const seed={
       "colors": [
         "white"
       ],
-      "gallery": []
+      "gallery": [],
+      "offer": "both"
     },
     {
       "id": "jood",
@@ -263,7 +267,8 @@ const seed={
       "colors": [
         "ivory"
       ],
-      "gallery": []
+      "gallery": [],
+      "offer": "both"
     },
     {
       "id": "yasmin",
@@ -292,7 +297,8 @@ const seed={
       "colors": [
         "pink"
       ],
-      "gallery": []
+      "gallery": [],
+      "offer": "both"
     },
     {
       "id": "sara",
@@ -321,7 +327,8 @@ const seed={
       "colors": [
         "ivory"
       ],
-      "gallery": []
+      "gallery": [],
+      "offer": "both"
     },
     {
       "id": "dana",
@@ -350,7 +357,8 @@ const seed={
       "colors": [
         "white"
       ],
-      "gallery": []
+      "gallery": [],
+      "offer": "both"
     }
   ],
   "collections": [
@@ -480,9 +488,9 @@ function validateData(d){
  for(const list of [d.dresses,d.collections,d.designers]){const ids=new Set();if(list.length>500)fail(400,'عدد العناصر كبير.');for(const v of list){if(!own(v)||typeof v.id!=='string'||!/^[a-zA-Z0-9_-]{1,60}$/.test(v.id)||ids.has(v.id))fail(400,'معرف مكرر أو غير صالح.');ids.add(v.id);text(v.name,150,true);safeImage(v.image)}}
  for(const c of d.collections)text(c.description,2000);
  for(const c of d.designers){text(c.bio,4000);text(c.special,200)}
- for(const v of d.dresses){text(v.code,100,true);text(v.desc,5000);for(const k of ['design','materials','care'])text(v[k]||'',5000);if(!d.collections.some(x=>x.id===v.group)||!d.designers.some(x=>x.id===String(v.designer)))fail(400,'اربطي كل فستان بمجموعة ومصمم موجودين.');if(typeof v.published!=='boolean'||!Number.isFinite(v.order))fail(400,'حالة الفستان غير صحيحة.');if(!['long','short','none','off'].includes(v.sleeve)||!['ball','mermaid','aline','straight'].includes(v.cut))fail(400,'قصة الفستان غير صحيحة.');if(!Array.isArray(v.sizes)||!v.sizes.length||v.sizes.some(x=>!Number.isInteger(x)||x<2||x>80)||new Set(v.sizes).size!==v.sizes.length)fail(400,'المقاسات أرقام صحيحة بين 2 و80 دون تكرار، مثل: 10, 12, 14 أو 38, 40, 42.');if(!Array.isArray(v.colors)||!v.colors.length||v.colors.some(x=>!['white','ivory','champagne','pink'].includes(x)))fail(400,'راجعي الألوان.');if(!v.colors.includes(v.color))fail(400,'اللون الرئيسي غير متاح.');if(v.detailImage)safeImage(v.detailImage);for(const [k,hosts,label] of [['instagramVideo',['instagram.com'],'إنستقرام'],['tiktokVideo',['tiktok.com'],'تيك توك']]){if(v[k]===undefined||v[k]===''){delete v[k];continue}text(v[k],500);let u;try{u=new URL(v[k])}catch{fail(400,'رابط فيديو '+label+' غير صالح.')}if(u.protocol!=='https:'||!hosts.some(h=>u.hostname===h||u.hostname.endsWith('.'+h)))fail(400,'رابط الفيديو يجب أن يكون من '+label+' ويبدأ بـ https.');v[k]=u.href}if(!Array.isArray(v.gallery)||v.gallery.length>30||new Set(v.gallery).size!==v.gallery.length)fail(400,'صور الفستان يجب ألا تتجاوز 30 صورة دون تكرار.');v.gallery.forEach(safeImage);if(!Array.isArray(v.frames)||v.frames.length>72)fail(400,'عدد الزوايا غير صالح.');const angles=new Set();for(const f of v.frames){if(!own(f)||!Number.isInteger(f.angle)||f.angle<0||f.angle>=360||angles.has(f.angle))fail(400,'زوايا العرض يجب أن تكون مختلفة وبين 0 و359.');angles.add(f.angle);safeImage(f.src)}}
+ for(const v of d.dresses){text(v.code,100,true);text(v.desc,5000);for(const k of ['design','materials','care'])text(v[k]||'',5000);if(!d.collections.some(x=>x.id===v.group)||!d.designers.some(x=>x.id===String(v.designer)))fail(400,'اربطي كل فستان بمجموعة ومصمم موجودين.');if(typeof v.published!=='boolean'||!Number.isFinite(v.order))fail(400,'حالة الفستان غير صحيحة.');if(!['long','short','none','off'].includes(v.sleeve)||!['ball','mermaid','aline','straight'].includes(v.cut))fail(400,'قصة الفستان غير صحيحة.');if(v.offer!=null&&!['sale','rent','both'].includes(v.offer))fail(400,'اختاري هل الفستان للبيع أو للتأجير أو الاثنين.');for(const k of ['price','rentPrice'])if(v[k]!=null&&!(Number.isInteger(v[k])&&v[k]>0&&v[k]<=10000000))fail(400,'السعر يجب أن يكون رقمًا صحيحًا بالريال.');if(!Array.isArray(v.sizes)||!v.sizes.length||v.sizes.some(x=>!Number.isInteger(x)||x<2||x>80)||new Set(v.sizes).size!==v.sizes.length)fail(400,'المقاسات أرقام صحيحة بين 2 و80 دون تكرار، مثل: 10, 12, 14 أو 38, 40, 42.');if(!Array.isArray(v.colors)||!v.colors.length||v.colors.some(x=>!['white','ivory','champagne','pink'].includes(x)))fail(400,'راجعي الألوان.');if(!v.colors.includes(v.color))fail(400,'اللون الرئيسي غير متاح.');if(v.detailImage)safeImage(v.detailImage);for(const [k,hosts,label] of [['instagramVideo',['instagram.com'],'إنستقرام'],['tiktokVideo',['tiktok.com'],'تيك توك']]){if(v[k]===undefined||v[k]===''){delete v[k];continue}text(v[k],500);let u;try{u=new URL(v[k])}catch{fail(400,'رابط فيديو '+label+' غير صالح.')}if(u.protocol!=='https:'||!hosts.some(h=>u.hostname===h||u.hostname.endsWith('.'+h)))fail(400,'رابط الفيديو يجب أن يكون من '+label+' ويبدأ بـ https.');v[k]=u.href}if(!Array.isArray(v.gallery)||v.gallery.length>30||new Set(v.gallery).size!==v.gallery.length)fail(400,'صور الفستان يجب ألا تتجاوز 30 صورة دون تكرار.');v.gallery.forEach(safeImage);if(!Array.isArray(v.frames)||v.frames.length>72)fail(400,'عدد الزوايا غير صالح.');const angles=new Set();for(const f of v.frames){if(!own(f)||!Number.isInteger(f.angle)||f.angle<0||f.angle>=360||angles.has(f.angle))fail(400,'زوايا العرض يجب أن تكون مختلفة وبين 0 و359.');angles.add(f.angle);safeImage(f.src)}}
  for(const key of ['pages','imageOverrides','hiddenSections'])if(!own(d[key]))fail(400,'إعدادات الصفحات غير صالحة.');
- for(const [p,items] of Object.entries(d.pages)){if(!['home','about','designers','collections','dresses','detail','booking','contact','shared'].includes(p)||!own(items))fail(400,'صفحة غير صحيحة.');for(const [k,v] of Object.entries(items)){if(k.length>400||['__proto__','prototype','constructor'].includes(k))fail(400,'مرجع النص غير صالح.');text(v,6000)}}
+ for(const [p,items] of Object.entries(d.pages)){if(!['home','about','designers','collections','dresses','rental','detail','booking','contact','shared'].includes(p)||!own(items))fail(400,'صفحة غير صحيحة.');for(const [k,v] of Object.entries(items)){if(k.length>400||['__proto__','prototype','constructor'].includes(k))fail(400,'مرجع النص غير صالح.');text(v,6000)}}
  for(const [k,v] of Object.entries(d.imageOverrides)){safeImage(k);safeImage(v)}
  for(const [k,v] of Object.entries(d.hiddenSections))if(!['home','about','designers','collections'].includes(k)||!Array.isArray(v)||v.some(x=>!Number.isInteger(x)||x<0||x>40))fail(400,'ترتيب الأقسام غير صالح.');
  return d;

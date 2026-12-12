@@ -146,7 +146,8 @@
       "colors": [
         "ivory"
       ],
-      "gallery": []
+      "gallery": [],
+      "offer": "both"
     },
     {
       "id": "reem",
@@ -175,7 +176,8 @@
       "colors": [
         "white"
       ],
-      "gallery": []
+      "gallery": [],
+      "offer": "both"
     },
     {
       "id": "malaki",
@@ -204,7 +206,8 @@
       "colors": [
         "champagne"
       ],
-      "gallery": []
+      "gallery": [],
+      "offer": "both"
     },
     {
       "id": "noor",
@@ -232,7 +235,8 @@
       "colors": [
         "white"
       ],
-      "gallery": []
+      "gallery": [],
+      "offer": "both"
     },
     {
       "id": "jood",
@@ -262,7 +266,8 @@
       "colors": [
         "ivory"
       ],
-      "gallery": []
+      "gallery": [],
+      "offer": "both"
     },
     {
       "id": "yasmin",
@@ -291,7 +296,8 @@
       "colors": [
         "pink"
       ],
-      "gallery": []
+      "gallery": [],
+      "offer": "both"
     },
     {
       "id": "sara",
@@ -320,7 +326,8 @@
       "colors": [
         "ivory"
       ],
-      "gallery": []
+      "gallery": [],
+      "offer": "both"
     },
     {
       "id": "dana",
@@ -349,7 +356,8 @@
       "colors": [
         "white"
       ],
-      "gallery": []
+      "gallery": [],
+      "offer": "both"
     }
   ],
   "collections": [

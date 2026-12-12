@@ -15,7 +15,12 @@ export const SHOWROOM = {phone:'966582620880', address:'حي الحمراء، ش
 const phoneOf = s => s.phone || SHOWROOM.phone;
 const addressOf = s => /حي|شارع/.test(s.address || '') ? s.address : SHOWROOM.address;
 
-const PAGE_PATHS = {home:'/', dresses:'/dresses.html', collections:'/collections.html', designers:'/designers.html', about:'/about.html', booking:'/booking.html', contact:'/contact.html', detail:'/dress-lian.html'};
+const PAGE_PATHS = {home:'/', dresses:'/dresses.html', rental:'/rental.html', collections:'/collections.html', designers:'/designers.html', about:'/about.html', booking:'/booking.html', contact:'/contact.html', detail:'/dress-lian.html'};
+
+const OFFER_TEXT = {sale:'للبيع', rent:'للتأجير', both:'للبيع والتأجير'};
+export const rentable = d => d.offer === 'rent' || d.offer === 'both';
+const sar = n => Number(n).toLocaleString('en-US') + ' ريال';
+const priceText = d => [(d.offer === 'sale' || d.offer === 'both') && d.price ? `البيع يبدأ من ${sar(d.price)}` : '', rentable(d) && d.rentPrice ? `التأجير يبدأ من ${sar(d.rentPrice)}` : ''].filter(Boolean);
 
 export function currentDress(data, url) {
   const requested = url.searchParams.get('dress');
@@ -32,8 +37,9 @@ export function pageMeta(page, data, url, origin = DEFAULT_ORIGIN) {
   const place = 'جدة';
   const pageImage = '/images/hero-bride.jpg';
   const metas = {
-    home: {title: s.seoTitle || `${name} | فساتين زفاف في ${place}`, description: s.seoDescription || `${name} دار أزياء زفاف في ${place}: تصاميم راقية وتفصيل حسب المقاس وتجربة خاصة لكل عروس.`, image: pageImage},
-    dresses: {title: `فساتين زفاف في ${place} — ${name}`, description: `تصفّحي فساتين الزفاف في ${name} بجدة: ${data.dresses.slice(0, 5).map(d => 'فستان ' + d.name).join('، ')}، مع عارض متعدد الزوايا وحجز موعد للتجربة.`, image: data.dresses[0]?.image || pageImage},
+    home: {title: s.seoTitle || `${name} | فساتين زفاف في ${place}`, description: s.seoDescription || `${name} في ${place}: فساتين زفاف للبيع والتأجير، تفصيل حسب المقاس وحجز موعد قياس عبر واتساب في حي الحمراء.`, image: pageImage},
+    dresses: {title: `فساتين زفاف للبيع والتأجير في ${place} — ${name}`, description: `تصفّحي فساتين الزفاف في ${name} بجدة: ${data.dresses.slice(0, 5).map(d => 'فستان ' + d.name).join('، ')}، مع عارض متعدد الزوايا وحجز موعد للتجربة.`, image: data.dresses[0]?.image || pageImage},
+    rental: {title: `تأجير فساتين زفاف في ${place} — ${name}`, description: `تأجير فساتين زفاف في ${place} من ${name} بحي الحمراء: جرّبي الفستان في المعرض واحجزيه لتاريخ مناسبتكِ عبر واتساب.`, image: '/images/showroom.jpg'},
     collections: {title: `مجموعات فساتين الزفاف — ${name}`, description: `مجموعات فساتين الزفاف في ${name} بجدة: ${data.collections.map(c => c.name).join('، ')}.`, image: data.collections[0]?.image || pageImage},
     designers: {title: `مصممو فساتين الزفاف — ${name}`, description: `تعرّفي على مصممي فساتين الزفاف في ${name} بجدة: ${data.designers.map(d => d.name).join('، ')}.`, image: data.designers[0]?.image || pageImage},
     about: {title: `عن ${name} — دار أزياء زفاف في ${place}`, description: `${name} دار أزياء زفاف في ${place} تقدّم تصاميم راقية وتفصيلاً حسب المقاس وتجربة خاصة لكل عروس.`, image: '/images/showroom.jpg'},
@@ -44,7 +50,8 @@ export function pageMeta(page, data, url, origin = DEFAULT_ORIGIN) {
   if (page === 'detail') {
     const dress = currentDress(data, url);
     if (dress) {
-      meta = {title: `فستان ${dress.name} — فساتين زفاف ${name}`, description: `${dress.desc} رمز التصميم ${dress.code}.`, image: dress.image};
+      const offer = OFFER_TEXT[dress.offer];
+      meta = {title: `فستان زفاف ${dress.name}${offer ? ' ' + offer : ''} في ${place} | ${name}`, description: `${offer ? 'فستان زفاف ' + offer + ' في جدة. ' : ''}${dress.desc}`, image: dress.image};
       path = dressPath(dress);
     }
   }
@@ -96,11 +103,12 @@ export function prerender(page, data, url) {
   const s = data.settings;
   const dressItems = data.dresses.map(d => `${link(dressPath(d), 'فستان ' + d.name)} — ${esc(d.desc)}`);
   const contact = `<p>العنوان: ${esc(addressOf(s))}. ساعات العمل: ${esc(s.hours)}. واتساب: ${link('https://wa.me/' + phoneOf(s), '+' + phoneOf(s))}.${s.email ? ' البريد: ' + link('mailto:' + s.email, s.email) + '.' : ''}</p>`;
-  const nav = `<nav aria-label="روابط الموقع">${[['/', 'الرئيسية'], ['/dresses.html', 'فساتين الزفاف'], ['/collections.html', 'المجموعات'], ['/designers.html', 'المصممون'], ['/about.html', 'عن ' + s.name], ['/booking.html', 'حجز موعد'], ['/contact.html', 'تواصل معنا']].map(([h, l]) => link(h, l)).join(' · ')}</nav>`;
+  const nav = `<nav aria-label="روابط الموقع">${[['/', 'الرئيسية'], ['/dresses.html', 'فساتين الزفاف'], ['/rental.html', 'تأجير فساتين الزفاف'], ['/collections.html', 'المجموعات'], ['/designers.html', 'المصممون'], ['/about.html', 'عن ' + s.name], ['/booking.html', 'حجز موعد'], ['/contact.html', 'تواصل معنا']].map(([h, l]) => link(h, l)).join(' · ')}</nav>`;
   let body;
   switch (page) {
     case 'home': body = `<h1>${esc(s.name)} — فساتين زفاف في جدة</h1><p>${esc(s.seoDescription)}</p><h2>فساتين مختارة</h2>${list(dressItems)}<h2>المجموعات</h2>${list(data.collections.map(c => `${esc(c.name)}: ${esc(c.description)}`))}${contact}`; break;
-    case 'dresses': body = `<h1>فساتين الزفاف</h1>${list(dressItems)}`; break;
+    case 'dresses': body = `<h1>فساتين زفاف للبيع والتأجير في جدة</h1>${list(dressItems)}`; break;
+    case 'rental': body = `<h1>تأجير فساتين الزفاف في جدة</h1><p>احجزي موعد قياس في معرض ${esc(s.name)} بحي الحمراء، جرّبي الفساتين المتاحة للتأجير، واحجزي فستانكِ لتاريخ مناسبتكِ.</p><h2>فساتين متاحة للتأجير</h2>${list(data.dresses.filter(rentable).map(d => `${link(dressPath(d), 'فستان ' + d.name)}${d.rentPrice ? ' — التأجير يبدأ من ' + esc(sar(d.rentPrice)) : ''}`))}${contact}`; break;
     case 'collections': body = `<h1>مجموعات فساتين الزفاف</h1>${list(data.collections.map(c => `${esc(c.name)}: ${esc(c.description)}`))}`; break;
     case 'designers': body = `<h1>المصممون</h1>${list(data.designers.map(d => `${esc(d.name)} (${esc(d.special)}): ${esc(d.bio)}`))}`; break;
     case 'about': body = `<h1>عن ${esc(s.name)}</h1><p>${esc(s.name)} دار أزياء زفاف في جدة تقدّم تصاميم راقية وتفصيلاً حسب المقاس وتجربة خاصة لكل عروس.</p>${contact}`; break;
@@ -111,7 +119,7 @@ export function prerender(page, data, url) {
       if (!d) return '';
       const designer = data.designers.find(x => String(x.id) === String(d.designer));
       const group = data.collections.find(x => x.id === d.group);
-      body = `<h1>فستان ${esc(d.name)}</h1><p>${esc(d.desc)}</p><ul><li>رمز التصميم: ${esc(d.code)}</li>${group ? `<li>المجموعة: ${esc(group.name)}</li>` : ''}${designer ? `<li>المصمم: ${esc(designer.name)}</li>` : ''}${d.sizes?.length ? `<li>المقاسات: ${esc(d.sizes.join('، '))}</li>` : ''}</ul><img src="${esc(d.image)}" alt="فستان ${esc(d.name)} من ${esc(s.name)}" width="600" height="800">`;
+      body = `<h1>فستان ${esc(d.name)}</h1><p>${esc(d.desc)}</p><ul><li>رمز التصميم: ${esc(d.code)}</li>${group ? `<li>المجموعة: ${esc(group.name)}</li>` : ''}${designer ? `<li>المصمم: ${esc(designer.name)}</li>` : ''}${d.sizes?.length ? `<li>المقاسات: ${esc(d.sizes.join('، '))}</li>` : ''}${OFFER_TEXT[d.offer] ? `<li>متاح ${OFFER_TEXT[d.offer]}</li>` : ''}${priceText(d).map(t => `<li>${esc(t)}</li>`).join('')}</ul><img src="${esc(d.image)}" alt="فستان ${esc(d.name)} من ${esc(s.name)}" width="600" height="800">`;
       break;
     }
     default: return '';
@@ -141,7 +149,7 @@ export function robotsTxt(origin = DEFAULT_ORIGIN) {
 }
 
 export function sitemapXml(data, origin = DEFAULT_ORIGIN) {
-  const paths = ['/', '/dresses.html', '/collections.html', '/designers.html', '/about.html', '/booking.html', '/contact.html', ...data.dresses.map(dressPath)];
+  const paths = ['/', '/dresses.html', '/rental.html', '/collections.html', '/designers.html', '/about.html', '/booking.html', '/contact.html', ...data.dresses.map(dressPath)];
   const urls = [...new Set(paths)].map(p => `<url><loc>${esc(origin + p)}</loc></url>`).join('');
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls}</urlset>\n`;
 }
