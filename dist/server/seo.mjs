@@ -15,7 +15,7 @@ export const SHOWROOM = {phone:'966582620880', address:'حي الحمراء، ش
 const phoneOf = s => s.phone || SHOWROOM.phone;
 const addressOf = s => /حي|شارع/.test(s.address || '') ? s.address : SHOWROOM.address;
 
-const PAGE_PATHS = {home:'/', dresses:'/dresses.html', sale:'/sale.html', rental:'/rental.html', custom:'/custom.html', collections:'/collections.html', designers:'/designers.html', about:'/about.html', booking:'/booking.html', contact:'/contact.html', detail:'/dress-lian.html'};
+const PAGE_PATHS = {home:'/', dresses:'/dresses.html', sale:'/sale.html', rental:'/rental.html', custom:'/custom.html', collections:'/collections.html', designers:'/designers.html', about:'/about.html', booking:'/booking.html', contact:'/contact.html', detail:'/dresses.html'};
 
 // خدمات الفستان: بيع، تأجير، تفصيل. يُقبل الحقل القديم offer للتوافق مع البيانات السابقة.
 export const SERVICES = {
@@ -29,13 +29,28 @@ const servicePhrase = d => servicesOf(d).map((k, i) => (i ? 'و' + SERVICES[k].w
 const sar = n => Number(n).toLocaleString('en-US') + ' ريال';
 const priceText = d => servicesOf(d).filter(k => d[SERVICES[k].price]).map(k => `${SERVICES[k].word} يبدأ من ${sar(d[SERVICES[k].price])}`);
 
+// رابط الفستان المقروء: من الاسم الإنجليزي بين القوسين (جُوري (Jouri) ← jouri)، وإلا من المعرّف. يُحسب بنفس الطريقة في الخادم والمتصفح.
+export const slugify = v => String(v || '').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60);
+export function dressSlugs(dresses) {
+  const used = new Set(), map = new Map();
+  for (const d of dresses) {
+    const english = (String(d.name || '').match(/\(([^)]*[A-Za-z][^)]*)\)/) || [])[1];
+    let slug = slugify(d.slug) || slugify(english) || slugify(d.id);
+    if (!slug || used.has(slug) || dresses.some(x => x !== d && x.id === slug)) slug = slugify(d.id);
+    used.add(slug); map.set(d.id, slug);
+  }
+  return map;
+}
+export const findDress = (dresses, key) => { if (!key) return null; const slugs = dressSlugs(dresses); return dresses.find(d => slugs.get(d.id) === key) || dresses.find(d => d.id === key) || null; };
+
 export function currentDress(data, url) {
-  const requested = url.searchParams.get('dress');
-  return (requested && data.dresses.find(d => d.id === requested)) || data.dresses.find(d => d.id === 'lian') || data.dresses[0] || null;
+  const m = url.pathname.match(/^\/dresses\/([^/]+)\/?$/);
+  const requested = m ? decodeURIComponent(m[1]) : url.searchParams.get('dress');
+  return findDress(data.dresses, requested) || data.dresses.find(d => d.id === 'lian') || data.dresses[0] || null;
 }
 
-function dressPath(dress) {
-  return '/dress-lian.html' + (dress.id === 'lian' ? '' : '?dress=' + encodeURIComponent(dress.id));
+export function dressPath(dress, dresses) {
+  return '/dresses/' + encodeURIComponent((dresses ? dressSlugs(dresses).get(dress.id) : null) || slugify(dress.id));
 }
 
 // يُرجع العنوان والوصف والرابط الأساسي والصورة لكل صفحة.
@@ -61,7 +76,7 @@ export function pageMeta(page, data, url, origin = DEFAULT_ORIGIN) {
     if (dress) {
       const offer = servicePhrase(dress);
       meta = {title: `فستان زفاف ${dress.name}${offer ? ' ' + offer : ''} في ${place} | ${name}`, description: `${offer ? 'فستان زفاف ' + offer + ' في ' + place + '. ' : ''}${dress.desc}`, image: dress.image};
-      path = dressPath(dress);
+      path = dressPath(dress, data.dresses);
     }
   }
   if (!meta) return null;
@@ -110,7 +125,7 @@ const list = items => items.length ? `<ul>${items.map(i => `<li>${i}</li>`).join
 // نسخة نصية من المحتوى داخل #app؛ تستبدلها الواجهة فور تحميلها.
 export function prerender(page, data, url) {
   const s = data.settings;
-  const dressItems = data.dresses.map(d => `${link(dressPath(d), 'فستان ' + d.name)} — ${esc(d.desc)}`);
+  const dressItems = data.dresses.map(d => `${link(dressPath(d, data.dresses), 'فستان ' + d.name)} — ${esc(d.desc)}`);
   const contact = `<p>العنوان: ${esc(addressOf(s))}. ساعات العمل: ${esc(s.hours)}. واتساب: ${link('https://wa.me/' + phoneOf(s), '+' + phoneOf(s))}.${s.email ? ' البريد: ' + link('mailto:' + s.email, s.email) + '.' : ''}</p>`;
   const nav = `<nav aria-label="روابط الموقع">${[['/', 'الرئيسية'], ['/dresses.html', 'فساتين الزفاف'], ['/sale.html', 'فساتين زفاف للبيع'], ['/rental.html', 'تأجير فساتين الزفاف'], ['/custom.html', 'تفصيل فساتين الزفاف'], ['/collections.html', 'المجموعات'], ['/designers.html', 'المصممون'], ['/about.html', 'عن ' + s.name], ['/booking.html', 'حجز موعد'], ['/contact.html', 'تواصل معنا']].map(([h, l]) => link(h, l)).join(' · ')}</nav>`;
   let body;
@@ -120,7 +135,7 @@ export function prerender(page, data, url) {
     case 'sale': case 'rental': case 'custom': {
       const kind = page === 'rental' ? 'rent' : page, word = SERVICES[kind].word, offered = data.dresses.filter(d => servicesOf(d).includes(kind));
       const intro = {sale: `جرّبي فساتين الزفاف المتاحة للبيع في معرض ${esc(s.name)} بحي الحمراء، واحجزي موعد قياس عبر واتساب.`, rent: `احجزي موعد قياس في معرض ${esc(s.name)} بحي الحمراء، جرّبي الفساتين المتاحة للتأجير، واحجزي فستانكِ لتاريخ مناسبتكِ.`, custom: `نفصّل لكِ فستان زفاف على مقاسكِ في ${esc(s.name)}: نختار معكِ التصميم والخامات، ونضبط الفستان في البروفات.`}[kind];
-      body = `<h1>${word === 'البيع' ? 'فساتين زفاف للبيع في جدة' : word.slice(2) + ' فساتين الزفاف في جدة'}</h1><p>${intro}</p><h2>فساتين متاحة لل${word.slice(2)}</h2>${list(offered.map(d => `${link(dressPath(d), 'فستان ' + d.name)}${d[SERVICES[kind].price] ? ' — ' + word + ' يبدأ من ' + esc(sar(d[SERVICES[kind].price])) : ''}`))}${contact}`;
+      body = `<h1>${word === 'البيع' ? 'فساتين زفاف للبيع في جدة' : word.slice(2) + ' فساتين الزفاف في جدة'}</h1><p>${intro}</p><h2>فساتين متاحة لل${word.slice(2)}</h2>${list(offered.map(d => `${link(dressPath(d, data.dresses), 'فستان ' + d.name)}${d[SERVICES[kind].price] ? ' — ' + word + ' يبدأ من ' + esc(sar(d[SERVICES[kind].price])) : ''}`))}${contact}`;
       break;
     }
     case 'collections': body = `<h1>مجموعات فساتين الزفاف</h1>${list(data.collections.map(c => `${esc(c.name)}: ${esc(c.description)}`))}`; break;
@@ -175,7 +190,7 @@ export function robotsTxt(origin = DEFAULT_ORIGIN) {
 }
 
 export function sitemapXml(data, origin = DEFAULT_ORIGIN) {
-  const paths = ['/', '/dresses.html', '/sale.html', '/rental.html', '/custom.html', '/collections.html', '/designers.html', '/about.html', '/booking.html', '/contact.html', ...data.dresses.map(dressPath)];
+  const paths = ['/', '/dresses.html', '/sale.html', '/rental.html', '/custom.html', '/collections.html', '/designers.html', '/about.html', '/booking.html', '/contact.html', ...data.dresses.map(d => dressPath(d, data.dresses))];
   const urls = [...new Set(paths)].map(p => `<url><loc>${esc(origin + p)}</loc></url>`).join('');
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls}</urlset>\n`;
 }

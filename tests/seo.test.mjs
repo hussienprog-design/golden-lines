@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import worker from '../server/worker.mjs';
 import {createCloudflareHandler} from '../server/cloudflare.mjs';
-import {renderPage, sitemapXml, robotsTxt, structuredData, SHOWROOM} from '../server/seo.mjs';
+import {renderPage, sitemapXml, robotsTxt, structuredData, SHOWROOM, dressSlugs} from '../server/seo.mjs';
 import seed from '../server/seed.json' with {type:'json'};
 
 const origin = 'https://goldenlines.store';
@@ -36,16 +36,16 @@ test('pages carry readable content and real contact details before JavaScript ru
     assert.ok(!html.includes('+966500000000') && !html.includes('goldenlines.com'), name + ' placeholder contact removed');
     assert.ok(html.includes(SHOWROOM.phone), name + ' real WhatsApp number');
   }
-  assert.ok(render('dresses').includes('href="/dress-lian.html?dress=reem"'));
+  assert.ok(render('dresses').includes('href="/dresses/reem"'));
 });
 
 test('dress pages describe the requested dress and fall back safely', () => {
   const reem = render('dress-lian', '?dress=reem');
   assert.match(reem, /<title>فستان زفاف ريم للتأجير والتفصيل في جدة/);
   assert.match(reem, /<li>متاح للتأجير والتفصيل<\/li>/);
-  assert.equal(pick(reem, /<link rel="canonical" href="([^"]+)">/), origin + '/dress-lian.html?dress=reem');
+  assert.equal(pick(reem, /<link rel="canonical" href="([^"]+)">/), origin + '/dresses/reem');
   const unknown = render('dress-lian', '?dress=missing');
-  assert.equal(pick(unknown, /<link rel="canonical" href="([^"]+)">/), origin + '/dress-lian.html');
+  assert.equal(pick(unknown, /<link rel="canonical" href="([^"]+)">/), origin + '/dresses/lian');
 });
 
 test('structured data describes the Jeddah showroom with opening hours', () => {
@@ -74,8 +74,8 @@ test('admin-entered text cannot break out of the page markup', () => {
 test('sitemap lists every public page and published dress only; robots points to it', () => {
   const data = structuredClone(seed);
   const xml = sitemapXml({...data, dresses: data.dresses.filter(d => d.id !== 'dana')}, origin);
-  for (const p of ['/', '/dresses.html', '/contact.html', '/dress-lian.html', '/dress-lian.html?dress=reem']) assert.ok(xml.includes(`<loc>${origin}${p}</loc>`), p);
-  assert.ok(!xml.includes('dress=dana'));
+  for (const p of ['/', '/dresses.html', '/contact.html', '/dresses/lian', '/dresses/reem']) assert.ok(xml.includes(`<loc>${origin}${p}</loc>`), p);
+  assert.ok(!xml.includes('/dresses/dana'));
   const robots = robotsTxt(origin);
   assert.ok(robots.includes(`Sitemap: ${origin}/sitemap.xml`) && robots.includes('Disallow: /admin') && robots.includes('Disallow: /api/'));
 });
@@ -90,7 +90,7 @@ test('worker serves robots, sitemap and enriched pages, but leaves admin untouch
   assert.match(await (await get('/robots.txt')).text(), /Sitemap: https:\/\/goldenlines\.store\/sitemap\.xml/);
   const sitemap = await get('/sitemap.xml');
   assert.match(sitemap.headers.get('content-type'), /xml/);
-  assert.ok((await sitemap.text()).includes('dress=reem'), 'sitemap falls back to the shipped catalogue when the database is unavailable');
+  assert.ok((await sitemap.text()).includes('/dresses/reem'), 'sitemap falls back to the shipped catalogue when the database is unavailable');
   const page = await (await get('/collections')).text();
   assert.ok(page.includes(`<link rel="canonical" href="${origin}/collections.html">`));
   const missing = await get('/not-a-page');
@@ -115,7 +115,7 @@ test('sale, rental and custom pages each target their own search and list only m
     const html = render(name);
     assert.ok(html.includes(`<title>${title}`), name + ' title');
     assert.equal(pick(html, /<link rel="canonical" href="([^"]+)">/), `${origin}/${name}.html`);
-    const listed = [...html.matchAll(/dress-lian\.html(?:\?dress=([a-z-]+))?"/g)].map(m => m[1] || 'lian');
+    const listed = [...html.matchAll(/"\/dresses\/([a-z0-9-]+)"/g)].map(m => m[1]);
     const expected = seed.dresses.filter(d => d.services.includes(kind)).map(d => d.id);
     assert.deepEqual([...new Set(listed)].sort(), expected.sort(), name + ' lists matching dresses');
     assert.ok(sitemapXml(seed, origin).includes(`${origin}/${name}.html`));
@@ -133,4 +133,36 @@ test('pages preload their first photo and carry the catalogue inline, safely esc
   assert.equal(JSON.parse(pick(html, /<script id="catalog-data" type="application\/json">([\s\S]*?)<\/script>/)).dresses[0].desc, tricky.dresses[0].desc);
   assert.match(render('custom'), /rel="preload" as="image" href="\/images\/embroidery\.jpg"/);
   assert.match(render('dress-lian', '?dress=reem'), new RegExp(`rel="preload" as="image" href="${seed.dresses.find(d => d.id === 'reem').image}"`));
+});
+
+test('dresses get readable URLs from their English name, stay unique, and fall back to the id', () => {
+  const list = [{id: 'lian', name: 'جُوري (Jouri)'}, {id: 'reem', name: 'لؤلؤة الشتاء (Pearl Frost)'}, {id: 'x1', name: 'ثانية (Jouri)'}, {id: 'dress-mv1', name: 'غيم'}, {id: 'pearl-frost', name: 'بدون'}];
+  const slugs = dressSlugs(list);
+  assert.equal(slugs.get('lian'), 'jouri');
+  assert.equal(slugs.get('reem'), 'reem', 'a slug that equals another dress id is not used');
+  assert.equal(slugs.get('x1'), 'x1', 'duplicate English names fall back to the id');
+  assert.equal(slugs.get('dress-mv1'), 'dress-mv1');
+});
+
+test('worker serves /dresses/<slug>, redirects old dress links permanently, and sends unknown dresses to the catalogue', async () => {
+  const assets = {fetch: request => { const file = 'public' + new URL(request.url).pathname; return fs.existsSync(file) ? new Response(fs.readFileSync(file), {headers: {'Content-Type': 'text/html'}}) : new Response('missing', {status: 404}); }};
+  const env = {ASSETS: assets, SITE_URL: origin};
+  const get = path => worker.fetch(new Request('https://shop.test' + path), env);
+  let r = await get('/dress-lian.html?dress=reem');
+  assert.equal(r.status, 301); assert.equal(r.headers.get('location'), 'https://shop.test/dresses/reem');
+  r = await get('/dress-lian.html');
+  assert.equal(r.status, 301); assert.equal(r.headers.get('location'), 'https://shop.test/dresses/lian');
+  r = await get('/dresses/reem/');
+  assert.equal(r.status, 301); assert.equal(r.headers.get('location'), 'https://shop.test/dresses/reem');
+  r = await get('/dresses/reem');
+  assert.equal(r.status, 200);
+  const html = await r.text();
+  assert.ok(html.includes(`<link rel="canonical" href="${origin}/dresses/reem">`));
+  assert.match(html, /<title>فستان زفاف ريم/);
+  assert.ok(html.includes('src="/main.js"') && html.includes('href="/style.css"'), 'assets resolve from the site root under /dresses/');
+  r = await get('/dresses/no-such-dress');
+  assert.equal(r.status, 302); assert.equal(r.headers.get('location'), 'https://shop.test/dresses.html');
+  r = await get('/dresses/%E0%A4%A');
+  assert.equal(r.status, 302, 'malformed escapes are handled, not crashed');
+  assert.equal((await get('/dresses')).status, 200, 'catalogue page still works');
 });
