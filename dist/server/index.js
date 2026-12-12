@@ -504,7 +504,7 @@ function validateData(d){
  for(const k of ['phone','email','instagram','tiktok','youtube','snapchat'])text(s[k],2000);
  if(!/^[\u0621-\u063A\u0641-\u064A ]+$/u.test(s.name))fail(400,'الاسم العربي يقبل الأحرف العربية والمسافات فقط.');
  if(s.englishName&&!/^[A-Za-z ]+$/.test(s.englishName))fail(400,'الاسم الإنجليزي يقبل الأحرف الإنجليزية والمسافات فقط.');
- if(s.phone&&!/^9665[0-9]{8}$/.test(s.phone))fail(400,'رقم واتساب يجب أن يبدأ بـ9665 ويتبعه 8 أرقام، مثل 966512345678.');if(s.email)email(s.email);
+ if(s.phone&&!/^9665[0-9]{8,9}$/.test(s.phone))fail(400,'رقم واتساب يجب أن يبدأ بـ9665، مثل 966512345678.');if(s.email)email(s.email);
  for(const k of ['gold','background','ink'])if(!/^#[0-9a-fA-F]{6}$/.test(s[k]))fail(400,'اللون غير صالح.');safeImage(s.logo);
  for(const k of ['instagram','tiktok','youtube','snapchat'])if(s[k]){let u;try{u=new URL(s[k])}catch{fail(400,'رابط التواصل غير صالح.')}if(u.protocol!=='https:')fail(400,'استخدمي رابط HTTPS.');}
  if(!Number.isInteger(s.openTime)||!Number.isInteger(s.closeTime)||s.openTime<0||s.closeTime>24||s.openTime>=s.closeTime||!Number.isInteger(s.slotCapacity)||s.slotCapacity<1||s.slotCapacity>30||typeof s.bookingEnabled!=='boolean')fail(400,'إعدادات المواعيد غير صحيحة.');
