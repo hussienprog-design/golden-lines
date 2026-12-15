@@ -220,3 +220,42 @@ test('dress pages carry Product and breadcrumb data; offers only when a price is
   html = renderPage(fs.readFileSync('public/dress-lian.html', 'utf8'), data, new URL(origin + '/dresses/reem'), origin);
   assert.match(html, /<h2>تفاصيل التصميم<\/h2><ul><li>القصّة: منفوش<\/li><li>اللون: أبيض<\/li><\/ul>/);
 });
+
+test('blog: index and articles have their own titles, full text for search engines, article data, and sitemap entries', async () => {
+  const {POSTS} = await import('../server/blog.mjs');
+  assert.ok(POSTS.length >= 2);
+  const slugs = new Set();
+  for (const p of POSTS) {
+    assert.match(p.slug, /^[a-z0-9-]+$/); assert.ok(!slugs.has(p.slug)); slugs.add(p.slug);
+    assert.ok(fs.existsSync('public' + p.image), 'image exists: ' + p.image);
+    assert.ok(p.description.length > 60 && p.description.length < 170, 'description length for search results: ' + p.slug);
+    for (const sec of p.sections) for (const [, href] of sec.links || []) assert.ok(href.startsWith('/'), 'internal links only');
+    const html = renderPage(fs.readFileSync('public/blog.html', 'utf8'), seed, new URL(origin + '/blog/' + p.slug), origin);
+    assert.ok(html.includes(`<title>${p.seoTitle || p.title} | `));
+    assert.ok((p.seoTitle || p.title).length + ' | الخطوط الذهبية'.length <= 70, 'title fits in search results: ' + p.slug);
+    assert.equal(pick(html, /<link rel="canonical" href="([^"]+)">/), `${origin}/blog/${p.slug}`);
+    assert.ok(html.includes('<meta property="og:type" content="article">'));
+    const lastPara = p.sections.at(-1).p?.at(-1) || p.sections.at(-1).list.at(-1);
+    assert.ok(html.includes(lastPara), 'full article text is in the page');
+    const ld = JSON.parse(pick(html, /<script type="application\/ld\+json">([\s\S]*?)<\/script>/));
+    assert.equal(ld.find(x => x['@type'] === 'BlogPosting').headline, p.title);
+    assert.ok(html.includes('<script id="blog-data" type="application/json">'));
+  }
+  const index = renderPage(fs.readFileSync('public/blog.html', 'utf8'), seed, new URL(origin + '/blog'), origin);
+  assert.equal(pick(index, /<link rel="canonical" href="([^"]+)">/), origin + '/blog');
+  const xml = sitemapXml(seed, origin);
+  for (const p of ['/blog', ...POSTS.map(p => '/blog/' + p.slug)]) assert.ok(xml.includes(`<loc>${origin}${p}</loc>`), p);
+  assert.ok(!renderPage(fs.readFileSync('public/dresses.html', 'utf8'), seed, new URL(origin + '/dresses.html'), origin).includes('blog-data'), 'other pages stay light');
+});
+
+test('worker serves blog pages and sends unknown articles to the blog index', async () => {
+  const {POSTS} = await import('../server/blog.mjs');
+  const assets = {fetch: request => { const file = 'public' + new URL(request.url).pathname; return fs.existsSync(file) ? new Response(fs.readFileSync(file), {headers: {'Content-Type': 'text/html'}}) : new Response('missing', {status: 404}); }};
+  const env = {ASSETS: assets, SITE_URL: origin};
+  const get = path => worker.fetch(new Request('https://shop.test' + path), env);
+  assert.equal((await get('/blog')).status, 200);
+  const article = await get('/blog/' + POSTS[0].slug);
+  assert.equal(article.status, 200);
+  assert.ok((await article.text()).includes(`<link rel="canonical" href="${origin}/blog/${POSTS[0].slug}">`));
+  for (const p of ['/blog/nope', '/blog/UPPER', '/blog/a/b']) { const r = await get(p); assert.equal(r.status, 302, p); assert.equal(r.headers.get('location'), 'https://shop.test/blog'); }
+});
