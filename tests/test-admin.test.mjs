@@ -8,7 +8,9 @@ const basic = p => 'Basic ' + btoa('admin:' + p);
 
 test('test admin: asks for a password, rejects wrong or missing setup, accepts the right one', async () => {
   let r = await handler.fetch(new Request('https://t.workers.dev/admin'), env);
-  assert.equal(r.status, 401); assert.match(r.headers.get('www-authenticate'), /^Basic /);
+  assert.equal(r.status, 302); assert.equal(r.headers.get('location'), 'https://t.workers.dev/test-login');
+  r = await handler.fetch(new Request('https://t.workers.dev/api/admin/me'), env);
+  assert.equal(r.status, 401);
   r = await handler.fetch(new Request('https://t.workers.dev/api/admin/me', {headers: {Authorization: basic('wrong')}}), env);
   assert.equal(r.status, 401);
   assert.equal(await passwordOk(new Request('https://t', {headers: {Authorization: basic(pass)}}), env), true);
@@ -47,4 +49,21 @@ test('test site serves new photos from KV and old ones from the live site', asyn
   assert.equal(r.status, 200); assert.equal(r.headers.get('content-type'), 'image/jpeg');
   r = await handler.fetch(new Request(`https://t.workers.dev/media/${id}?thumb`), e);
   assert.equal(r.status, 200, 'falls back to the original when there is no thumbnail');
+});
+
+test('test admin login page: wrong password refused, right one sets a secure session that opens the admin API', async () => {
+  const post = p => { const f = new FormData(); f.append('password', p); return handler.fetch(new Request('https://t.workers.dev/test-login', {method: 'POST', body: f}), env); };
+  assert.equal((await handler.fetch(new Request('https://t.workers.dev/test-login'), env)).status, 200);
+  assert.equal((await post('nope')).status, 401);
+  const ok = await post(pass);
+  assert.equal(ok.status, 303); assert.equal(ok.headers.get('location'), '/admin');
+  const cookie = ok.headers.get('set-cookie');
+  assert.match(cookie, /HttpOnly/); assert.match(cookie, /Secure/); assert.match(cookie, /SameSite=Strict/);
+  const value = cookie.split(';')[0];
+  assert.ok(!value.includes(pass), 'the password itself is never stored in the cookie');
+  assert.equal(await passwordOk(new Request('https://t', {headers: {Cookie: value}}), env), true);
+  assert.equal(await passwordOk(new Request('https://t', {headers: {Cookie: 'gl_test_admin=forged'}}), env), false);
+  assert.equal(await passwordOk(new Request('https://t', {headers: {Cookie: value}}), {...env, TEST_ADMIN_PASSWORD: pass + 'x'}), false, 'changing the password ends old sessions');
+  const out = await handler.fetch(new Request('https://t.workers.dev/signout-with-chatgpt'), env);
+  assert.match(out.headers.get('set-cookie'), /Max-Age=0/);
 });
