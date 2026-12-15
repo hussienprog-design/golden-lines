@@ -1,5 +1,5 @@
 import {POSTS, postOf, postPath} from './blog.mjs';
-import {PRIVACY} from './pages.mjs';
+import {PRIVACY, STATIC_PAGES} from './pages.mjs';
 // تحسين الظهور في محركات البحث: يُضاف إلى كل صفحة عامة قبل إرسالها
 // عنوانٌ ووصفٌ خاصّان بها، ورابطٌ أساسي، وبطاقة مشاركة، وبيانات المحل لجوجل،
 // ونسخة نصية من المحتوى يقرؤها محرك البحث قبل تشغيل الجافاسكربت.
@@ -17,7 +17,7 @@ export const SHOWROOM = {phone:'966582620880', address:'حي الحمراء، ش
 const phoneOf = s => s.phone || SHOWROOM.phone;
 const addressOf = s => /حي|شارع/.test(s.address || '') ? s.address : SHOWROOM.address;
 
-const PAGE_PATHS = {privacy:'/privacy', blog:'/blog', listing:'/dresses.html', home:'/', dresses:'/dresses.html', sale:'/sale.html', rental:'/rental.html', custom:'/custom.html', collections:'/collections.html', designers:'/designers.html', about:'/about.html', booking:'/booking.html', contact:'/contact.html', detail:'/dresses.html'};
+const PAGE_PATHS = {privacy:'/privacy', terms:'/terms', blog:'/blog', listing:'/dresses.html', home:'/', dresses:'/dresses.html', sale:'/sale.html', rental:'/rental.html', custom:'/custom.html', collections:'/collections.html', designers:'/designers.html', about:'/about.html', booking:'/booking.html', contact:'/contact.html', detail:'/dresses.html'};
 
 // خدمات الفستان: بيع، تأجير، تفصيل. يُقبل الحقل القديم offer للتوافق مع البيانات السابقة.
 export const SERVICES = {
@@ -73,7 +73,7 @@ export function pageMeta(page, data, url, origin = DEFAULT_ORIGIN) {
     contact: {title: `تواصل معنا — ${name} في ${place}`, description: `عنوان ${name}: ${addressOf(s)}. ساعات العمل: ${s.hours}. تواصلي معنا عبر واتساب لأي استفسار.`, image: '/images/showroom.jpg'},
   };
   let meta = metas[page], path = PAGE_PATHS[page];
-  if (page === 'privacy') meta = {title: `${PRIVACY.title} — ${name}`, description: PRIVACY.description, image: PRIVACY.image};
+  if (STATIC_PAGES[page]) { const d = STATIC_PAGES[page]; meta = {title: `${d.title} — ${name}`, description: d.description, image: d.image}; }
   if (page === 'blog') {
     const post = postOf(url);
     meta = post ? {title: `${post.seoTitle || post.title} | ${name}`, description: post.description, image: post.image, type: 'article'} : {title: `مدونة ${name}: نصائح لاختيار فستان الزفاف`, description: `نصائح وأدلة من ${name} في جدة لاختيار فستان الزفاف: القصّات والخامات والتجهيز لموعد القياس.`, image: POSTS[0]?.image || pageImage};
@@ -184,7 +184,7 @@ export function prerender(page, data, url) {
     case 'about': body = `<h1>عن ${esc(s.name)}</h1><p>${esc(s.name)} دار أزياء زفاف في جدة تقدّم تصاميم راقية وتفصيلاً حسب المقاس وتجربة خاصة لكل عروس.</p>${contact}`; break;
     case 'booking': body = `<h1>احجزي موعدك عبر واتساب</h1><p>الخدمات: ${esc((s.services || []).join('، '))}.</p>${contact}`; break;
     case 'contact': body = `<h1>تواصل معنا</h1>${contact}`; break;
-    case 'privacy': body = `<article><h1>${esc(PRIVACY.title)}</h1><p>آخر تحديث: <time datetime="${PRIVACY.date}">${PRIVACY.date}</time></p>${docBody(PRIVACY)}</article>${contact}`; break;
+    case 'privacy': case 'terms': { const d = STATIC_PAGES[page]; body = `<article><h1>${esc(d.title)}</h1><p>آخر تحديث: <time datetime="${d.date}">${d.date}</time></p>${docBody(d)}</article>${contact}`; break; }
     case 'blog': {
       const post = postOf(url);
       if (!post) { body = `<h1>مدونة ${esc(s.name)}</h1>${list(POSTS.map(p => `${link(postPath(p), p.title)} — ${esc(p.description)}`))}`; break; }
@@ -241,7 +241,7 @@ export function heroImage(page, data, url) {
   if (page === 'detail') { const d = currentDress(data, url); return d ? (d.frames?.[0]?.src || d.image) : ''; }
   if (page === 'listing') return listingOf(data, url)?.image || '';
   if (page === 'blog') return postOf(url)?.image || '';
-  if (page === 'privacy') return PRIVACY.image;
+  if (STATIC_PAGES[page]) return STATIC_PAGES[page].image;
   const name = HERO[page];
   return name ? (data.imageOverrides?.['/images/' + name + '.jpg'] || '/images/' + name + '.jpg') : '';
 }
@@ -264,7 +264,7 @@ export function renderPage(html, data, url, origin = DEFAULT_ORIGIN) {
     .replace('</head>', () => (hero ? `<link rel="preload" as="image" href="${esc(hero)}" fetchpriority="high">` : '') + headTags(meta, data, origin, pageSchema(page, data, url, origin)) + '</head>')
     .replace('<div id="app"></div>', () => `<div id="app">${prerender(page, data, url)}</div>`)
     .replace(/<noscript>[\s\S]*?<\/noscript>/, () => `<noscript>${noscript}</noscript>`)
-    .replace('</body>', () => catalog + (page === 'blog' ? `<script id="blog-data" type="application/json">${JSON.stringify(POSTS).replace(/</g, '\\u003c')}</script>` : '') + (page === 'privacy' ? `<script id="doc-data" type="application/json">${JSON.stringify(PRIVACY).replace(/</g, '\\u003c')}</script>` : '') + '</body>');
+    .replace('</body>', () => catalog + (page === 'blog' ? `<script id="blog-data" type="application/json">${JSON.stringify(POSTS).replace(/</g, '\\u003c')}</script>` : '') + (STATIC_PAGES[page] ? `<script id="doc-data" type="application/json">${JSON.stringify(STATIC_PAGES[page]).replace(/</g, '\\u003c')}</script>` : '') + '</body>');
 }
 
 export function robotsTxt(origin = DEFAULT_ORIGIN) {
@@ -272,7 +272,7 @@ export function robotsTxt(origin = DEFAULT_ORIGIN) {
 }
 
 export function sitemapXml(data, origin = DEFAULT_ORIGIN) {
-  const paths = ['/', '/dresses.html', '/sale.html', '/rental.html', '/custom.html', '/collections.html', '/designers.html', '/about.html', '/booking.html', '/contact.html', '/privacy', '/blog', ...POSTS.map(postPath), ...listings(data).map(l => l.path), ...data.dresses.map(d => dressPath(d, data.dresses))];
+  const paths = ['/', '/dresses.html', '/sale.html', '/rental.html', '/custom.html', '/collections.html', '/designers.html', '/about.html', '/booking.html', '/contact.html', '/terms', '/privacy', '/blog', ...POSTS.map(postPath), ...listings(data).map(l => l.path), ...data.dresses.map(d => dressPath(d, data.dresses))];
   const urls = [...new Set(paths)].map(p => `<url><loc>${esc(origin + p)}</loc></url>`).join('');
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls}</urlset>\n`;
 }

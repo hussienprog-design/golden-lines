@@ -271,3 +271,16 @@ test('privacy page: own title and canonical, full text for search engines, linke
   const client = fs.readFileSync('public/main.js', 'utf8');
   assert.ok(client.includes("['/privacy','سياسة الخصوصية']") && client.includes('href="/privacy"'), 'linked from footer and contact form');
 });
+
+test('terms page: own title, full text, sitemap, and linked from the service pages', async () => {
+  const {TERMS} = await import('../server/pages.mjs');
+  const html = renderPage(fs.readFileSync('public/terms.html', 'utf8'), seed, new URL(origin + '/terms'), origin);
+  assert.ok(html.includes('<title>الشروط والأحكام — '));
+  assert.equal(pick(html, /<link rel="canonical" href="([^"]+)">/), origin + '/terms');
+  for (const sec of TERMS.sections) for (const t of [...(sec.p || []), ...(sec.list || [])]) assert.ok(html.includes(t), t.slice(0, 30));
+  assert.ok(sitemapXml(seed, origin).includes(`<loc>${origin}/terms</loc>`));
+  const client = fs.readFileSync('public/main.js', 'utf8');
+  assert.ok(client.includes('href="/terms"') && client.includes("['/terms','الشروط والأحكام']"));
+  const privacy = renderPage(fs.readFileSync('public/privacy.html', 'utf8'), seed, new URL(origin + '/privacy'), origin);
+  assert.ok(privacy.includes('<title>سياسة الخصوصية — '), 'privacy still renders');
+});
