@@ -15,6 +15,9 @@
     "SITE_URL": "https://goldenlines.store",
     "MEDIA_ORIGIN": "https://goldenlines.store"
   },
+  "kv_namespaces": [
+    {"binding": "MEDIA_KV", "id": "cc80723274164a3fa1306c36e3e54950"}
+  ],
   "d1_databases": [
     {
       "binding": "DB",
