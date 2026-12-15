@@ -284,3 +284,19 @@ test('terms page: own title, full text, sitemap, and linked from the service pag
   const privacy = renderPage(fs.readFileSync('public/privacy.html', 'utf8'), seed, new URL(origin + '/privacy'), origin);
   assert.ok(privacy.includes('<title>سياسة الخصوصية — '), 'privacy still renders');
 });
+
+test('branches: page lists every branch with directions and WhatsApp, search data per branch, falls back to one showroom', async () => {
+  const {branchesOf} = await import('../server/seo.mjs');
+  const data = structuredClone(seed);
+  data.settings.branches = [{name: 'فرع السلام مول', address: 'السلام مول، العمارة الزرقاء، جدة', phone: '966500000001', hours: 'يوميًا 4:30 م – 12:30 ص', map: ''}, {name: 'فرع الحمراء', address: 'حي الحمراء، شارع فلسطين، جدة 23323', phone: '', hours: '', map: 'https://share.google/abc'}];
+  const html = renderPage(fs.readFileSync('public/branches.html', 'utf8'), data, new URL(origin + '/branches.html'), origin);
+  assert.match(html, /<title>فروع الخطوط الذهبية لفساتين الزفاف في جدة/);
+  assert.ok(html.includes('<h2>فرع السلام مول (الفرع الرئيسي)</h2>') && html.includes('<h2>فرع الحمراء</h2>'));
+  assert.ok(html.includes('https://wa.me/966500000001') && html.includes('https://wa.me/' + SHOWROOM.phone), 'branch without its own number uses the store number');
+  assert.ok(html.includes('https://share.google/abc') && html.includes('https://www.google.com/maps/search/?api=1&amp;query='));
+  const ld = JSON.parse(pick(html, /<script type="application\/ld\+json">([\s\S]*?)<\/script>/));
+  const stores = ld.filter(x => x['@id']?.includes('#branch-'));
+  assert.equal(stores.length, 2); assert.equal(stores[0].parentOrganization['@id'], origin + '/#store');
+  assert.equal(branchesOf(seed.settings).length, 1, 'no branches configured: one showroom');
+  assert.ok(sitemapXml(seed, origin).includes(`<loc>${origin}/branches.html</loc>`));
+});

@@ -16,8 +16,11 @@ const hour = h => String(h).padStart(2, '0') + ':00';
 export const SHOWROOM = {phone:'966582620880', address:'حي الحمراء، شارع فلسطين، جدة 23323', street:'شارع فلسطين، حي الحمراء', postalCode:'23323'};
 const phoneOf = s => s.phone || SHOWROOM.phone;
 const addressOf = s => /حي|شارع/.test(s.address || '') ? s.address : SHOWROOM.address;
+// فروع المحل من الإعدادات (الأول هو الرئيسي). بدونها يُعرض المعرض الوحيد من العنوان والرقم الحاليين.
+export const branchesOf = s => Array.isArray(s.branches) && s.branches.length ? s.branches : [{name: 'المعرض', address: addressOf(s), phone: phoneOf(s), hours: s.hours || '', map: s.mapQuery || ''}];
+const mapLink = (s, b) => /^https:\/\//.test(b.map || '') ? b.map : 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(`${s.name} ${b.address}`);
 
-const PAGE_PATHS = {privacy:'/privacy', terms:'/terms', blog:'/blog', listing:'/dresses.html', home:'/', dresses:'/dresses.html', sale:'/sale.html', rental:'/rental.html', custom:'/custom.html', collections:'/collections.html', designers:'/designers.html', about:'/about.html', booking:'/booking.html', contact:'/contact.html', detail:'/dresses.html'};
+const PAGE_PATHS = {branches:'/branches.html', privacy:'/privacy', terms:'/terms', blog:'/blog', listing:'/dresses.html', home:'/', dresses:'/dresses.html', sale:'/sale.html', rental:'/rental.html', custom:'/custom.html', collections:'/collections.html', designers:'/designers.html', about:'/about.html', booking:'/booking.html', contact:'/contact.html', detail:'/dresses.html'};
 
 // خدمات الفستان: بيع، تأجير، تفصيل. يُقبل الحقل القديم offer للتوافق مع البيانات السابقة.
 export const SERVICES = {
@@ -73,6 +76,7 @@ export function pageMeta(page, data, url, origin = DEFAULT_ORIGIN) {
     contact: {title: `تواصل معنا — ${name} في ${place}`, description: `عنوان ${name}: ${addressOf(s)}. ساعات العمل: ${s.hours}. تواصلي معنا عبر واتساب لأي استفسار.`, image: '/images/showroom.jpg'},
   };
   let meta = metas[page], path = PAGE_PATHS[page];
+  if (page === 'branches') { const bs = branchesOf(s); meta = {title: `فروع ${name} لفساتين الزفاف في ${place}`, description: `${bs.length > 1 ? bs.length + ' فروع' : 'معرض'} ${name} في ${place}: ${bs.map(b => b.name + '، ' + b.address).join(' · ')}. العناوين والساعات وواتساب والاتجاهات.`, image: '/images/entrance.jpg'}; }
   if (STATIC_PAGES[page]) { const d = STATIC_PAGES[page]; meta = {title: `${d.title} — ${name}`, description: d.description, image: d.image}; }
   if (page === 'blog') {
     const post = postOf(url);
@@ -121,6 +125,10 @@ export function pageSchema(page, data, url, origin = DEFAULT_ORIGIN) {
     const l = listingOf(data, url);
     return l ? [crumbs([['الرئيسية', '/'], ['فساتين الزفاف', '/dresses.html'], [l.title, l.path]])] : [];
   }
+  if (page === 'branches') {
+    const s = data.settings;
+    return branchesOf(s).map((b, i) => ({'@context': 'https://schema.org', '@type': 'ClothingStore', '@id': `${origin}/branches.html#branch-${i + 1}`, name: `${s.name} - ${b.name}`, address: {'@type': 'PostalAddress', streetAddress: b.address, addressLocality: 'جدة', addressCountry: 'SA'}, telephone: '+' + (b.phone || phoneOf(s)), url: origin + '/branches.html', hasMap: mapLink(s, b), parentOrganization: {'@id': origin + '/#store'}}));
+  }
   if (page === 'blog') {
     const post = postOf(url);
     if (!post) return [crumbs([['الرئيسية', '/'], ['المدونة', '/blog']])];
@@ -168,7 +176,7 @@ export function prerender(page, data, url) {
   const s = data.settings;
   const dressItems = data.dresses.map(d => `${link(dressPath(d, data.dresses), 'فستان ' + d.name)} — ${esc(d.desc)}`);
   const contact = `<p>العنوان: ${esc(addressOf(s))}. ساعات العمل: ${esc(s.hours)}. واتساب: ${link('https://wa.me/' + phoneOf(s), '+' + phoneOf(s))}.${s.email ? ' البريد: ' + link('mailto:' + s.email, s.email) + '.' : ''}</p>`;
-  const nav = `<nav aria-label="روابط الموقع">${[['/', 'الرئيسية'], ['/dresses.html', 'فساتين الزفاف'], ['/sale.html', 'فساتين زفاف للبيع'], ['/rental.html', 'تأجير فساتين الزفاف'], ['/custom.html', 'تفصيل فساتين الزفاف'], ['/blog', 'المدونة'], ['/collections.html', 'المجموعات'], ['/designers.html', 'المصممون'], ['/about.html', 'عن ' + s.name], ['/booking.html', 'حجز موعد'], ['/contact.html', 'تواصل معنا']].map(([h, l]) => link(h, l)).join(' · ')}</nav>`;
+  const nav = `<nav aria-label="روابط الموقع">${[['/', 'الرئيسية'], ['/dresses.html', 'فساتين الزفاف'], ['/sale.html', 'فساتين زفاف للبيع'], ['/rental.html', 'تأجير فساتين الزفاف'], ['/custom.html', 'تفصيل فساتين الزفاف'], ['/blog', 'المدونة'], ['/branches.html', 'فروعنا'], ['/collections.html', 'المجموعات'], ['/designers.html', 'المصممون'], ['/about.html', 'عن ' + s.name], ['/booking.html', 'حجز موعد'], ['/contact.html', 'تواصل معنا']].map(([h, l]) => link(h, l)).join(' · ')}</nav>`;
   let body;
   switch (page) {
     case 'home': body = `<h1>${esc(s.name)} — فساتين زفاف في جدة</h1><p>${esc(s.seoDescription)}</p><h2>فساتين مختارة</h2>${list(dressItems)}<h2>المجموعات</h2>${list(data.collections.map(c => `${esc(c.name)}: ${esc(c.description)}`))}${contact}`; break;
@@ -184,6 +192,7 @@ export function prerender(page, data, url) {
     case 'about': body = `<h1>عن ${esc(s.name)}</h1><p>${esc(s.name)} دار أزياء زفاف في جدة تقدّم تصاميم راقية وتفصيلاً حسب المقاس وتجربة خاصة لكل عروس.</p>${contact}`; break;
     case 'booking': body = `<h1>احجزي موعدك عبر واتساب</h1><p>الخدمات: ${esc((s.services || []).join('، '))}.</p>${contact}`; break;
     case 'contact': body = `<h1>تواصل معنا</h1>${contact}`; break;
+    case 'branches': body = `<h1>فروع ${esc(s.name)} في جدة</h1>${branchesOf(s).map((b, i) => `<h2>${esc(b.name)}${i === 0 && branchesOf(s).length > 1 ? ' (الفرع الرئيسي)' : ''}</h2><ul><li>العنوان: ${esc(b.address)}</li>${b.hours ? `<li>ساعات العمل: ${esc(b.hours)}</li>` : ''}<li>واتساب: ${link('https://wa.me/' + (b.phone || phoneOf(s)), '+' + (b.phone || phoneOf(s)))}</li><li>${link(mapLink(s, b), 'الاتجاهات على الخريطة')}</li></ul>`).join('')}`; break;
     case 'privacy': case 'terms': { const d = STATIC_PAGES[page]; body = `<article><h1>${esc(d.title)}</h1><p>آخر تحديث: <time datetime="${d.date}">${d.date}</time></p>${docBody(d)}</article>${contact}`; break; }
     case 'blog': {
       const post = postOf(url);
@@ -272,7 +281,7 @@ export function robotsTxt(origin = DEFAULT_ORIGIN) {
 }
 
 export function sitemapXml(data, origin = DEFAULT_ORIGIN) {
-  const paths = ['/', '/dresses.html', '/sale.html', '/rental.html', '/custom.html', '/collections.html', '/designers.html', '/about.html', '/booking.html', '/contact.html', '/terms', '/privacy', '/blog', ...POSTS.map(postPath), ...listings(data).map(l => l.path), ...data.dresses.map(d => dressPath(d, data.dresses))];
+  const paths = ['/', '/dresses.html', '/sale.html', '/rental.html', '/custom.html', '/collections.html', '/designers.html', '/about.html', '/booking.html', '/contact.html', '/branches.html', '/terms', '/privacy', '/blog', ...POSTS.map(postPath), ...listings(data).map(l => l.path), ...data.dresses.map(d => dressPath(d, data.dresses))];
   const urls = [...new Set(paths)].map(p => `<url><loc>${esc(origin + p)}</loc></url>`).join('');
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls}</urlset>\n`;
 }
