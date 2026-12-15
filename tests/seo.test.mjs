@@ -259,3 +259,15 @@ test('worker serves blog pages and sends unknown articles to the blog index', as
   assert.ok((await article.text()).includes(`<link rel="canonical" href="${origin}/blog/${POSTS[0].slug}">`));
   for (const p of ['/blog/nope', '/blog/UPPER', '/blog/a/b']) { const r = await get(p); assert.equal(r.status, 302, p); assert.equal(r.headers.get('location'), 'https://shop.test/blog'); }
 });
+
+test('privacy page: own title and canonical, full text for search engines, linked from the sitemap', async () => {
+  const {PRIVACY} = await import('../server/pages.mjs');
+  const html = renderPage(fs.readFileSync('public/privacy.html', 'utf8'), seed, new URL(origin + '/privacy'), origin);
+  assert.ok(html.includes('<title>سياسة الخصوصية — '));
+  assert.equal(pick(html, /<link rel="canonical" href="([^"]+)">/), origin + '/privacy');
+  for (const sec of PRIVACY.sections) for (const t of [...(sec.p || []), ...(sec.list || [])]) assert.ok(html.includes(t), t.slice(0, 30));
+  assert.ok(html.includes('<script id="doc-data" type="application/json">'));
+  assert.ok(sitemapXml(seed, origin).includes(`<loc>${origin}/privacy</loc>`));
+  const client = fs.readFileSync('public/main.js', 'utf8');
+  assert.ok(client.includes("['/privacy','سياسة الخصوصية']") && client.includes('href="/privacy"'), 'linked from footer and contact form');
+});
