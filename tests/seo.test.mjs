@@ -300,3 +300,11 @@ test('branches: page lists every branch with directions and WhatsApp, search dat
   assert.equal(branchesOf(seed.settings).length, 1, 'no branches configured: one showroom');
   assert.ok(sitemapXml(seed, origin).includes(`<loc>${origin}/branches.html</loc>`));
 });
+
+test('no protocol-relative internal links in client templates', async () => {
+  const {readFile} = await import('node:fs/promises');
+  for (const f of ['public/main.js', 'public/admin.js', 'public/site-cms.js']) {
+    const s = await readFile(new URL('../' + f, import.meta.url), 'utf8');
+    assert.doesNotMatch(s, /(href|src|action)=["'`]\/\/(?!\/)/, f);
+  }
+});
