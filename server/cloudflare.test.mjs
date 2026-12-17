@@ -26,7 +26,7 @@ const cookieOf = (request, name) => (request.headers.get('cookie') || '').split(
 
 export async function passwordOk(request, env) {
   const password = env.TEST_ADMIN_PASSWORD;
-  if (!password || password.length < 16 || !env.ADMIN_OWNER_EMAIL) return false;
+  if (!password || password.length < 8 || !env.ADMIN_OWNER_EMAIL) return false;
   const cookie = cookieOf(request, COOKIE);
   if (cookie && await sameSecret(cookie, await sessionToken(password))) return true;
   const header = request.headers.get('authorization') || '';
@@ -79,7 +79,7 @@ export default {
       if (request.method === 'POST') {
         const form = await request.formData().catch(() => null);
         const given = String(form?.get('password') || '');
-        const ok = env.TEST_ADMIN_PASSWORD && env.TEST_ADMIN_PASSWORD.length >= 16 && env.ADMIN_OWNER_EMAIL && await sameSecret(given, env.TEST_ADMIN_PASSWORD);
+        const ok = env.TEST_ADMIN_PASSWORD && env.TEST_ADMIN_PASSWORD.length >= 8 && env.ADMIN_OWNER_EMAIL && await sameSecret(given, env.TEST_ADMIN_PASSWORD);
         if (ok) return new Response(null, {status: 303, headers: {Location: '/admin', 'Set-Cookie': `${COOKIE}=${await sessionToken(env.TEST_ADMIN_PASSWORD)}; Path=/; Max-Age=2592000; HttpOnly; Secure; SameSite=Strict`, 'Cache-Control': 'no-store'}});
         return loginPage('كلمة المرور غير صحيحة.', 401);
       }

@@ -67,3 +67,11 @@ test('test admin login page: wrong password refused, right one sets a secure ses
   const out = await handler.fetch(new Request('https://t.workers.dev/signout-with-chatgpt'), env);
   assert.match(out.headers.get('set-cookie'), /Max-Age=0/);
 });
+
+test('test admin login accepts a short 8-character password like Gold2026', async () => {
+  const e = {...env, TEST_ADMIN_PASSWORD: 'Gold2026'};
+  const post = p => { const f = new FormData(); f.append('password', p); return handler.fetch(new Request('https://t.workers.dev/test-login', {method: 'POST', body: f}), e); };
+  assert.equal((await post('Gold2026')).status, 303);
+  assert.equal((await post('gold2026')).status, 401);
+  assert.equal(await passwordOk(new Request('https://t', {headers: {Authorization: basic('Gold2026')}}), e), true);
+});
