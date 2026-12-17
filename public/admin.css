@@ -19,3 +19,4 @@ img.no-thumb{background:#f3ece2 linear-gradient(135deg,#f3ece2,#e9dfcf);min-heig
 
 /* Chrome بالعربي يكتب «يوم/شهر/سنة» معكوسًا في حقل التاريخ الفارغ: نخفيه حتى يُختار التاريخ (العنوان فوق الحقل يكفي) */
 input[type=date]:invalid::-webkit-datetime-edit{color:transparent}input[type=date]:focus::-webkit-datetime-edit{color:inherit}
+.admin-field{position:relative}.admin-field:has(>input[type=date]:invalid:not(:focus))::after{content:'اختاري التاريخ';position:absolute;inset-inline-start:13px;bottom:12px;color:#9aa08f;pointer-events:none}
