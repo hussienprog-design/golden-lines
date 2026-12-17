@@ -17,4 +17,5 @@
 
 img.no-thumb{background:#f3ece2 linear-gradient(135deg,#f3ece2,#e9dfcf);min-height:120px;width:100%}
 
-input[type=date],input[type=time],input[type=datetime-local]{direction:ltr;text-align:right}
+/* Chrome بالعربي يكتب «يوم/شهر/سنة» معكوسًا في حقل التاريخ الفارغ: نخفيه حتى يُختار التاريخ (العنوان فوق الحقل يكفي) */
+input[type=date]:invalid::-webkit-datetime-edit{color:transparent}input[type=date]:focus::-webkit-datetime-edit{color:inherit}

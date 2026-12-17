@@ -39,4 +39,5 @@
 .branch-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:28px}.branch-card{border:1px solid var(--line);padding:32px;background:#fff9;display:grid;gap:12px;align-content:start}.branch-card h2{font-size:30px;margin:0}.branch-line{font-size:15px;margin:0}.branch-line strong{color:var(--gold);font-weight:500}.branch-card .button-row{margin-top:10px;align-items:center;flex-wrap:wrap}
 .branch-card .badge-offer{justify-self:start}
 
-input[type=date],input[type=time],input[type=datetime-local]{direction:ltr;text-align:right}
+/* Chrome بالعربي يكتب «يوم/شهر/سنة» معكوسًا في حقل التاريخ الفارغ: نخفيه حتى يُختار التاريخ (العنوان فوق الحقل يكفي) */
+input[type=date]:invalid::-webkit-datetime-edit{color:transparent}input[type=date]:focus::-webkit-datetime-edit{color:inherit}
