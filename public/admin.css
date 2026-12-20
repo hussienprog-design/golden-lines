@@ -20,3 +20,5 @@ img.no-thumb{background:#f3ece2 linear-gradient(135deg,#f3ece2,#e9dfcf);min-heig
 /* Chrome بالعربي يكتب «يوم/شهر/سنة» معكوسًا في حقل التاريخ الفارغ: نخفيه حتى يُختار التاريخ (العنوان فوق الحقل يكفي) */
 input[type=date]:invalid::-webkit-datetime-edit{color:transparent}input[type=date]:focus::-webkit-datetime-edit{color:inherit}
 .admin-field{position:relative}.admin-field:has(>input[type=date]:invalid:not(:focus))::after{content:'اختاري التاريخ';position:absolute;inset-inline-start:13px;bottom:12px;color:#9aa08f;pointer-events:none}
+
+.branch-row{border:1px solid #e3e5da;border-radius:8px;padding:12px;margin:10px 0;display:grid;gap:10px;background:#fcfcf8}.branch-row-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.branch-row-grid .full{grid-column:1/-1}.branch-row .admin-button{justify-self:start}@media(max-width:640px){.branch-row-grid{grid-template-columns:1fr}}

@@ -127,7 +127,7 @@ export function pageSchema(page, data, url, origin = DEFAULT_ORIGIN) {
   }
   if (page === 'branches') {
     const s = data.settings;
-    return branchesOf(s).map((b, i) => ({'@context': 'https://schema.org', '@type': 'ClothingStore', '@id': `${origin}/branches.html#branch-${i + 1}`, name: `${s.name} - ${b.name}`, address: {'@type': 'PostalAddress', streetAddress: b.address, addressLocality: 'جدة', addressCountry: 'SA'}, telephone: '+' + (b.phone || phoneOf(s)), url: origin + '/branches.html', hasMap: mapLink(s, b), parentOrganization: {'@id': origin + '/#store'}}));
+    return branchesOf(s).map((b, i) => ({'@context': 'https://schema.org', '@type': 'ClothingStore', '@id': `${origin}/branches.html#branch-${i + 1}`, name: `${s.name} - ${b.name}`, address: {'@type': 'PostalAddress', streetAddress: b.address, addressLocality: 'جدة', addressCountry: 'SA'}, telephone: '+' + (b.phone || phoneOf(s)), url: origin + '/branches.html', hasMap: mapLink(s, b), parentOrganization: {'@id': origin + '/#store'}, ...(b.opens && b.closes ? {openingHoursSpecification: [{'@type': 'OpeningHoursSpecification', dayOfWeek: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'], opens: b.opens, closes: b.closes}]} : {})}));
   }
   if (page === 'blog') {
     const post = postOf(url);

@@ -308,3 +308,15 @@ test('no protocol-relative internal links in client templates', async () => {
     assert.doesNotMatch(s, /(href|src|action)=["'`]\/\/(?!\/)/, f);
   }
 });
+
+test('branch structured data carries each branch opening hours', () => {
+  const d = structuredClone(seed);
+  d.settings.branches = [{name: 'فرع الحمراء', address: 'حي الحمراء، جدة', phone: '966582620880', hours: 'يوميًا من 4:30 م حتى 12:30 ص', opens: '16:30', closes: '00:30', map: ''}, {name: 'فرع قديم', address: 'جدة', phone: '', hours: 'نص فقط', map: ''}];
+  const html = renderPage(fs.readFileSync('public/branches.html', 'utf8'), d, new URL('https://goldenlines.store/branches.html'), 'https://goldenlines.store');
+  const ld = [].concat(...[...html.matchAll(/<script type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g)].map(m => JSON.parse(m[1])));
+  const branches = ld.filter(x => x['@type'] === 'ClothingStore' && String(x['@id']).includes('#branch-'));
+  assert.equal(branches.length, 2);
+  assert.deepEqual(branches[0].openingHoursSpecification[0].opens + '-' + branches[0].openingHoursSpecification[0].closes, '16:30-00:30');
+  assert.equal(branches[1].openingHoursSpecification, undefined);
+  assert.match(html, /يوميًا من 4:30 م حتى 12:30 ص/);
+});

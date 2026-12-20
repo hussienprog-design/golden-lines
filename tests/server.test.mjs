@@ -148,3 +148,23 @@ test('a copy without its own media bucket can borrow photos from MEDIA_ORIGIN; w
 test('photos and fonts are cached by browsers for a week; pages are always revalidated',async()=>{const assets={fetch:async req=>new Response('x',{status:200,headers:{'Content-Type':new URL(req.url).pathname.endsWith('.html')?'text/html':'image/jpeg'}})};const env={ASSETS:assets};const img=await worker.fetch(new Request('https://shop.test/images/hero-bride.jpg'),env);assert.match(img.headers.get('cache-control'),/max-age=604800/);const css=await worker.fetch(new Request('https://shop.test/style.css'),env);assert.ok(!/max-age=604800/.test(css.headers.get('cache-control')||''))});
 
 test('branches in settings are validated',()=>{const ok=structuredClone(seed);ok.settings.branches=[{name:'فرع السلام مول',address:'السلام مول، جدة',phone:'966512345678',hours:'',map:'https://maps.google.com/x'}];assert.equal(validateData(ok).settings.branches.length,1);for(const mutate of [s=>s.branches='x',s=>s.branches=Array(11).fill({name:'أ',address:'ب'}),s=>s.branches=[{name:'',address:'ب'}],s=>s.branches=[{name:'أ',address:'ب',phone:'0512'}],s=>s.branches=[{name:'أ',address:'ب',map:'javascript:alert(1)'}],s=>s.branches=[{name:'أ',address:'ب',map:'http://x.com'}]]){const d=structuredClone(seed);mutate(d.settings);assert.throws(()=>validateData(d),e=>e.status===400)}});
+
+test('each branch has its own hours, and bookings follow the chosen branch', async () => {
+  const {env} = setup(), data = structuredClone(seed);
+  data.settings.branches = [
+    {name: 'فرع السلام', address: 'السلام مول، جدة', phone: '966582620880', hours: 'يوميًا من 3 م حتى 11 م', opens: '15:00', closes: '23:00', map: ''},
+    {name: 'فرع الحمراء', address: 'حي الحمراء، جدة', phone: '966582620880', hours: 'يوميًا من 4:30 م حتى 12:30 ص', opens: '16:30', closes: '00:30', map: ''}
+  ];
+  assert.equal((await call(env, '/api/admin/content', 'PUT', {data, revision: 0})).status, 200);
+  const send = async (branch, time) => (await call(env, '/api/bookings', 'POST', {...booking, branch, time}, null, {'Idempotency-Key': crypto.randomUUID()})).status;
+  assert.equal(await send('فرع الحمراء', '16:00'), 400, 'before Hamra opens');
+  assert.equal(await send('فرع الحمراء', '17:00'), 201);
+  assert.equal(await send('فرع الحمراء', '23:00'), 201, 'Hamra closes after midnight');
+  assert.equal(await send('فرع الحمراء', '00:00'), 400, 'would end after 00:30');
+  assert.equal(await send('فرع السلام', '22:00'), 201);
+  assert.equal(await send('فرع السلام', '23:00'), 400, 'Salam closes at 23:00');
+  assert.equal(await send('فرع غير موجود', '18:00'), 400);
+  for (const mutate of [d => d.settings.branches[0].opens = '25:00', d => d.settings.branches[0].closes = '']) {
+    const d = structuredClone(data); mutate(d); assert.throws(() => validateData(d), e => e.status === 400);
+  }
+});
